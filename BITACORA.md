@@ -341,3 +341,60 @@ Los datos se procesaron igual que en la prueba con router, con la grilla tempora
 El CSI con el iPhone no distingue entre presencia y ausencia. Con la habitación vacía indicó presencia el 86 % del tiempo, y con la persona caminando, solo el 66 %. 
 Se puede ver en la imagen de la linea de tiempo, como el indicador de movimiento queda inutilizado, la calibración fijó su umbral en 0,237, unas 6 veces más alto que con el router, y el indicador nunca lo alcanzó (osciló alrededor de 0,12), estuviera o no la persona. Todas las detecciones del CSI vinieron del indicador de forma, que oscila alrededor de su umbral (0,364) sin relación con la presencia real.
 El PIR funcionó como siempre, detectó al caminar y no tuvo falsas alarmas, pero perdió a la persona sentada (6 %), porque estaba quieta y al costado de su campo de visión.
+
+## 28/11 - Investigación de la causa del mal funcionamiento del CSI con el iPhone como punto de acceso
+
+Para buscar una explicación al mal funcionamiento del CSI con el iPhone se consultó bibliografía sobre cómo influye el equipo emisor en el CSI medido. Keerativoranan et al. [1] muestran que el CSI que entrega una placa Wi-Fi comercial no describe solo el ambiente, sino un canal "efectivo" que incluye también la forma en que transmitió el emisor. Cuando el emisor tiene varias antenas, la manera en que reparte la señal entre ellas queda incorporada en el CSI que mide el receptor.
+Por otro lado, Dong et al. [2] indican que los enlaces Wi-Fi reales adaptan su forma de transmitir paquete a paquete, por ejemplo cambiando la velocidad, y que paquetes de distinto tipo mantienen diferencias de amplitud aun después de normalizarlos.
+
+La velocidad de cada paquete queda definida por su MCS (Modulation and Coding Scheme), un índice que indica con qué modulación y codificación se envió. A mayor MCS, mayor velocidad. El emisor lo elige y puede cambiarlo de un paquete a otro según la calidad del enlace.
+
+Por otro lado, según las especificaciones de Apple [3], el iPhone dispone de dos antenas en la banda de 2,4 GHz. A partir de esto surgieron dos sospechas:
+
+- El iPhone cambia constantemente su forma de transmitir (su velocidad y, posiblemente, el uso de sus antenas), y cada cambio modifica el canal efectivo que mide el ESP32, aunque la habitación no cambie. Esto explicaría las falsas detecciones con la habitación vacía.
+- El router transmite de forma más consistente, por lo que el canal efectivo se mantiene estable y los cambios medidos se deben a la presencia de la persona.
+
+Para verificar estas sospechas, se agregó un diagnóstico al firmware del ESP32 receptor (firmware/csi_router):
+- En src/csi.cpp se modificó la función csiCallback, que se ejecuta cada vez que llega un paquete del punto de acceso. Además de copiar el bloque CSI, ahora lee los datos que el chip del ESP32 entrega junto con cada paquete. Estos son: el tamaño del bloque CSI, el estándar del paquete, si usa *STBC* y su MCS. También calcula la amplitud media de las 55 subportadoras. Con eso, agrupa los paquetes por tipo y cuenta cuántos llegan de cada uno.
+- Se agregó la función printCsiSignatures, que cada 10 s imprime en el monitor serie un resumen: cuántos paquetes de cada tipo se recibieron y su amplitud media. Se declaró en include/csi.h y se llama desde src/main.cpp, junto con el resumen que el firmware ya mostraba.
+
+*STBC* (Space-Time Block Coding): técnica por la que el emisor envía la misma información por dos antenas, codificada de forma distinta, para hacer la transmisión más robusta. Solo puede usarla un emisor con al menos dos antenas. Cuando un paquete usa STBC, el ESP32 entrega un bloque CSI más largo, de 384 bytes en lugar de 256, porque incluye un campo de entrenamiento adicional. Por el contrario, si un paquete no usa STBC, no puede deducirse cuántas antenas utilizó el emisor. Por ejemplo, un emisor con dos antenas puede transmitir sin STBC usando una sola, o ambas con otras técnicas.
+
+Con este diagnóstico se registraron los paquetes recibidos con la habitación vacía, primero con el iPhone y después con el router.
+
+*Resultados con el iPhone*
+
+<img width="1844" height="814" alt="monitor_iphone_1" src="https://github.com/user-attachments/assets/22b33e81-271d-4123-8ed1-ce1d4a7d78b8" />
+
+<img width="1878" height="890" alt="monitor_iphone_2" src="https://github.com/user-attachments/assets/3f68a648-ff6d-4d9c-acd5-467dcbf366ae" />
+
+
+Todos los paquetes del iPhone llegaron sin STBC (256 bytes), pero con velocidades mezcladas: MCS de 0 a 5, sin una que se mantuviera como dominante. La proporción de cada una fue cambiando con el tiempo, al principio predominaba MCS 0, luego MCS 2 y después MCS 3 y 4. Además, la amplitud media era distinta según la velocidad, es decir, una amplitud de entre 16 a 26 en los paquetes MCS 0, y entre 25 a 35 en los MCS 2.
+
+*Resultados con el router*
+
+<img width="783" height="443" alt="monitor_router_1" src="https://github.com/user-attachments/assets/6450921b-eeaa-400c-8f55-9f9b84aeae80" />
+
+
+<img width="870" height="395" alt="monitor_router_2" src="https://github.com/user-attachments/assets/9a7df6d6-c197-4c5a-9110-acd6df9ad186" />
+
+
+Todos los paquetes del router llegaron con el mismo formato (384 bytes, con STBC), lo que indica que el router también transmite con al menos dos antenas. Salvo en los primeros 10 s, mientras el router ajustaba su velocidad al conectarse, la mayoria de los paquetes llegó en MCS 7.
+
+De este breve diagnostico se puede concluir que los paquetes que transmite el iphone no usan STBC por lo que no puede saberse cómo utiliza las antenas en cada transmisión. Ademas, vimos que alternó entre distintas velocidades, cada una con una amplitud y un perfil diferentes. Para el detector, esos cambios equivalen a un canal que varía todo el tiempo aunque la habitación esté vacía. Por eso:
+
+- La calibración absorbió esa variación y fijó umbrales mucho más altos que con el router (0,237 y 0,364, frente a 0,041 y 0,077);
+- Después de calibrar, los cambios en la proporción de cada velocidad alejaron el perfil del de referencia, y el sistema indicó presencia el 86 % del tiempo con la habitación vacía.
+- El router también tiene varias antenas, pero transmitió casi todos sus paquetes con el mismo formato y la misma velocidad. El ESP32 midió siempre el mismo canal efectivo, y los cambios detectados se debieron a la persona.
+
+Por lo tanto, la diferencia entre ambos emisores no está en la cantidad de antenas, sino en la consistencia con que transmiten.
+
+Este análisis muestra una asociación entre la variación de la forma de transmitir y el mal funcionamiento del CSI, consistente con lo descrito en la bibliografía. No se aisló el efecto de cada factor por separado, ni se encontraron estudios específicos sobre el iPhone como punto de acceso para la medición de CSI.
+
+*Referencias*
+
+[1] N. Keerativoranan, A. Haniz, K. Saito y J. Takada, "Mitigation of CSI Temporal Phase Rotation with B2B Calibration Method for Fine-Grained Motion Detection Analysis on Commodity Wi-Fi Devices", Sensors, vol. 18, no. 11, art. 3795, 2018. https://doi.org/10.3390/s18113795
+
+[2] G. Dong, K. Yang y M. Srivastava, "FuseFi: Combining Irregularly Sampled CSI from Diverse Communication Packets and Frequency Bands for Wi-Fi Sensing", preprint, arXiv:2512.22143. https://arxiv.org/abs/2512.22143
+
+[3] Apple, "Especificaciones de Wi-Fi de los dispositivos Apple", Guía de implementación de plataformas de Apple. https://support.apple.com/guide/deployment/dep268652e6c/web
