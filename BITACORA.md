@@ -381,13 +381,11 @@ Todos los paquetes del iPhone llegaron sin STBC (256 bytes), pero con velocidade
 
 Todos los paquetes del router llegaron con el mismo formato (384 bytes, con STBC), lo que indica que el router también transmite con al menos dos antenas. Salvo en los primeros 10 s, mientras el router ajustaba su velocidad al conectarse, la mayoria de los paquetes llegó en MCS 7.
 
-De este breve diagnostico se puede concluir que los paquetes que transmite el iphone no usan STBC por lo que no puede saberse cómo utiliza las antenas en cada transmisión. Ademas, vimos que alternó entre distintas velocidades, cada una con una amplitud y un perfil diferentes. Para el detector, esos cambios equivalen a un canal que varía todo el tiempo aunque la habitación esté vacía. Por eso:
+De este diagnóstico se desprende la principal diferencia entre ambos emisores, que es la consistencia con que transmiten. Ambos alternan entre distintas velocidades, y en ambos la amplitud media varía según la velocidad (MCS). Pero en el router entre el 96 % y el 99 % de los paquetes llegó en MCS 7, por lo que en cada ventana de 4 s del detector (unos 80 paquetes) solo hay 1 a 3 paquetes distintos, con un efecto despreciable. En el iPhone, en cambio, no hubo una velocidad dominante, sino que cada una representó entre el 10 % y el 65 % de los paquetes, y esa proporción fue cambiando con el tiempo. Además, sus paquetes no usan STBC, por lo que no puede saberse cómo utiliza sus dos antenas en cada transmisión.
+Esta diferencia ayuda a explicar el comportamiento observado en la práctica. Con el iPhone, con la habitación vacía, el detector recibe una mezcla de paquetes transmitidos de distintas formas, y esa mezcla cambia minuto a minuto. Como el CSI medido incluye la forma en que transmite el emisor [1], y el detector no puede distinguir un cambio del emisor de un cambio real del canal [2], esas variaciones se interpretan como cambios en la habitación. Por eso:
+- durante la calibración, el detector registró como "normal" una habitación vacía mucho más variable que con el router, esto se vio en como fijó umbrales mucho más altos (0,237 y 0,364, frente a 0,041 y 0,077), lo que dificulta luego detectar a una persona real en las pruebas.
+- después de calibrar, la mezcla de paquetes siguió cambiando, y el perfil promedio se alejó del registrado como referencia. Así, el sistema indicó presencia el 86 % del tiempo con la habitación vacía.
 
-- La calibración absorbió esa variación y fijó umbrales mucho más altos que con el router (0,237 y 0,364, frente a 0,041 y 0,077);
-- Después de calibrar, los cambios en la proporción de cada velocidad alejaron el perfil del de referencia, y el sistema indicó presencia el 86 % del tiempo con la habitación vacía.
-- El router también tiene varias antenas, pero transmitió casi todos sus paquetes con el mismo formato y la misma velocidad. El ESP32 midió siempre el mismo canal efectivo, y los cambios detectados se debieron a la persona.
-
-Por lo tanto, la diferencia entre ambos emisores no está en la cantidad de antenas, sino en la consistencia con que transmiten.
 
 Este análisis muestra una asociación entre la variación de la forma de transmitir y el mal funcionamiento del CSI, consistente con lo descrito en la bibliografía. No se aisló el efecto de cada factor por separado, ni se encontraron estudios específicos sobre el iPhone como punto de acceso para la medición de CSI.
 
