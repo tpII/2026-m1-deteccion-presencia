@@ -397,3 +397,25 @@ Este análisis muestra una asociación entre la variación de la forma de transm
 [2] G. Dong, K. Yang y M. Srivastava, "FuseFi: Combining Irregularly Sampled CSI from Diverse Communication Packets and Frequency Bands for Wi-Fi Sensing", preprint, arXiv:2512.22143. https://arxiv.org/abs/2512.22143
 
 [3] Apple, "Especificaciones de Wi-Fi de los dispositivos Apple", Guía de implementación de plataformas de Apple. https://support.apple.com/guide/deployment/dep268652e6c/web
+
+
+## 29/11 — Cruce de tablas en el backend
+
+Para sacar provecho de la elección de uso de una base de datos relacional como SQLite, se penso en que el sistema no solo registre muestras, sino que también relacione en todo momento qué detectó cada sensor con lo que realmente estaba pasando en la habitación (uso de marcas de presencia / no presencia) y con la calibración vigente del CSI. Esa información se guarda en tablas separadas, y el backend las cruza mediante consultas SQL. 
+
+Para esta implementación, intervienen las tablas:
+
+- telemetry: almacena cada muestra recibida de los sensores, con su hora de llegada, el sensor, si detectó presencia y, en el CSI, los indicadores (de movimiento y de forma). También indica a qué calibración y a qué ejecución del backend pertenece.
+- observations: las marcas de presencia real cargadas desde la web, con el sensor, la situación observada (presente, ausente o fin de observación), la hora y el ambiente.
+- csi_calibration_events: cada calibración del CSI, con su inicio, fin, resultado, umbrales obtenidos y cantidad de paquetes utilizados.
+
+Para cruzar estas tablas, se define una vista SQL en el backend, evaluated_samples, que combina las tres tablas. Para cada muestra de telemetry, busca en observations la última marca del mismo sensor y de la misma ejecución registrada antes de la hora de la muestra, y la toma como la presencia real en ese momento. Con eso clasifica la muestra como correcta, falso positivo (detectó presencia sin nadie) o falso negativo (no detectó a alguien presente). En el caso del CSI, además, cruza con csi_calibration_events, esto solo evalúa las muestras tomadas con el detector calibrado y las marcas hechas después de terminar esa calibración, para no mezclar resultados de calibraciones distintas.
+
+El resultado del cruce se consulta desde la web, en las páginas del Caso 2 (CSI) y del Caso 3 (PIR + CSI), en la sección desplegable "Análisis de observaciones" de cada sensor. Filtrada por el ambiente de la prueba, muestra:
+- las últimas marcas de presencia real registradas;
+- las últimas muestras evaluadas, con lo observado, lo que detectó el sensor y su clasificación (coincide, falso positivo o falso negativo);
+- una tabla de evaluación por calibración del CSI: para cada calibración, su inicio, fin, estado y paquetes utilizados, junto con la cantidad de muestras evaluadas y de falsos positivos y negativos obtenidos con ella.
+
+Este cruce no se utiliza para comparar el PIR con el CSI, ya que como se vio anteriormente, cada método tiene su propio ritmo de muestreo y sus tiempos internos. Pero sirve para verificar durante la prueba el comportamiento de cada sensor por separado (por ejemplo, detectar un CSI con falsas alarmas y recalibrarlo en el momento) y comparar distintas calibraciones de un mismo sensor, que sí comparten el mismo funcionamiento. 
+
+Con este cruce de tablas se puede justificar mejor la elección de SQLite, una base de datos relacional que nos permite almcaenar toda la ifnormacion en un único archivo local, sin necesidad de instalar ni mantener un servidor de base de datos, lo que se ajusta a la escala de un sistema de laboratorio como este.
