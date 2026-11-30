@@ -1,6 +1,10 @@
 #include <Arduino.h>
 #include <MQTT.h>
 #include <WiFi.h>
+#include <sys/time.h>
+#include <time.h>
+
+#include "esp_sntp.h"
 
 #include "config.h"
 #include "network.h"
@@ -12,6 +16,43 @@ char nodeId[32];
 uint8_t bssid[6] = {0};
 unsigned long lastWifiAttempt = 0;
 unsigned long lastMqttAttempt = 0;
+
+// --- Reloj sincronizado por NTP, para medir la latencia de cada mensaje ---
+// El ESP32 no tiene la hora real: al conectarse al Wi-Fi la pide al servidor NTP (la PC del
+// backend) y cada mensaje lleva la hora de envio ("sent_at_ms"). El backend calcula la latencia
+// como hora de llegada menos hora de envio.
+bool clockConfigured = false;
+bool clockAnnounced = false;
+
+uint64_t epochMillis() {
+  struct timeval now;
+  gettimeofday(&now, nullptr);
+  if (now.tv_sec < 1700000000) return 0;  // antes de 2023: el reloj todavia no se sincronizo
+  return (uint64_t)now.tv_sec * 1000ULL + (uint64_t)(now.tv_usec / 1000);
+}
+
+void maintainClock() {
+  if (!clockConfigured) {
+    sntp_set_sync_interval(NTP_SYNC_INTERVAL_MS);
+    configTime(0, 0, NTP_SERVER);
+    clockConfigured = true;
+    Serial.printf("NTP: sincronizando reloj con %s\n", NTP_SERVER);
+  }
+  if (!clockAnnounced && epochMillis() != 0) {
+    clockAnnounced = true;
+    Serial.println("NTP: reloj sincronizado; los mensajes incluyen la hora de envio.");
+  }
+}
+
+// Campo JSON con la hora de envio, o vacio si el reloj no esta sincronizado.
+void sentAtField(char *out, size_t size) {
+  const uint64_t sentAt = epochMillis();
+  if (sentAt) {
+    snprintf(out, size, ",\"sent_at_ms\":%llu", (unsigned long long)sentAt);
+  } else if (size) {
+    out[0] = '\0';
+  }
+}
 }
 
 void beginNetwork() {
@@ -36,6 +77,7 @@ void maintainNetwork() {
     return;
   }
   memcpy(bssid, WiFi.BSSID(), 6);
+  maintainClock();
 
   if (!mqttClient.connected() && now - lastMqttAttempt >= RECONNECT_INTERVAL_MS) {
     lastMqttAttempt = now;
@@ -74,6 +116,8 @@ bool publishAmplitudes(const float *amplitudes, size_t count) {
   for (size_t i = 0; i < count && length < (int)sizeof(payload) - 16; i++) {
     length += snprintf(payload + length, sizeof(payload) - length, i ? ",%.1f" : "%.1f", amplitudes[i]);
   }
-  length += snprintf(payload + length, sizeof(payload) - length, "]}");
+  char sentAt[40];
+  sentAtField(sentAt, sizeof(sentAt));
+  length += snprintf(payload + length, sizeof(payload) - length, "]%s}", sentAt);
   return mqttClient.publish(MQTT_TOPIC, payload, false, 0);
 }

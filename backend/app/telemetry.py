@@ -14,6 +14,8 @@ from app.signal_processing.presence_detector import CsiPresenceDetector
 from app.telemetry_state import TelemetryState, telemetry_state
 from app.websocket import ws_manager
 
+MAX_PLAUSIBLE_LATENCY_MS = 10_000  # más que esto indica relojes sin sincronizar, no una latencia real
+
 
 class TelemetryService:
     def __init__(
@@ -58,6 +60,7 @@ class TelemetryService:
     async def handle_incoming_sample(self, case_id: str, sample: TelemetrySample | CsiRawSample) -> None:
         received_at = datetime.now(timezone.utc)
         timestamp = received_at.timestamp() * 1000
+        latency_ms = self._communication_latency_ms(sample, timestamp)
         calibration_state = None
         if case_id == CaseId.PIR:
             if not isinstance(sample, TelemetrySample):
@@ -86,12 +89,12 @@ class TelemetryService:
         self.state.append_raw_point(case_id, SignalPoint(timestamp=timestamp, value=raw_value))
         calibration_id = self.calibrations.effective_id(self.detector)
         self.repository.enqueue(
-            case_id, presence, raw_value, sample.latency_ms, score,
+            case_id, presence, raw_value, latency_ms, score,
             sample=sample, features=features, calibration_state=calibration_state,
             received_at=received_at.isoformat(timespec="microseconds"),
             run_id=self.run_id, calibration_id=calibration_id,
         )
-        self.state.update_case_state(case_id, presence, sample.latency_ms, features)
+        self.state.update_case_state(case_id, presence, latency_ms, features)
 
     async def start_calibration(
         self, delay_seconds: float, duration_seconds: float, environment: str,
@@ -115,6 +118,20 @@ class TelemetryService:
             progress=round(progress, 3),
             seconds_remaining=round(seconds_remaining, 1),
         )
+
+    @staticmethod
+    def _communication_latency_ms(sample: TelemetrySample | CsiRawSample, received_ms: float) -> float:
+        """Latencia de comunicación: llegada al backend menos hora de envío en el ESP32.
+
+        Los ESP32 sincronizan su reloj por NTP con esta misma PC, así que ambas horas usan la misma
+        referencia. Puede dar valores levemente negativos por el error de sincronización (algunos ms);
+        se guardan igual. Si el mensaje no trae hora de envío, o la diferencia es absurda (reloj sin
+        sincronizar), se usa la latencia informada por el mensaje (0 si no la informa).
+        """
+        if sample.sent_at_ms is None:
+            return sample.latency_ms
+        latency = received_ms - sample.sent_at_ms
+        return round(latency, 1) if abs(latency) <= MAX_PLAUSIBLE_LATENCY_MS else sample.latency_ms
 
     def _build_features(self, movement: float | None, shape: float | None, ratio: float) -> FeatureMetrics:
         detector = self.detector
