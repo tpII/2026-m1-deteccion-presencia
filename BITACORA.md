@@ -418,4 +418,23 @@ El resultado del cruce se consulta desde la web, en las páginas del Caso 2 (CSI
 
 Este cruce no se utiliza para comparar el PIR con el CSI, ya que como se vio anteriormente, cada método tiene su propio ritmo de muestreo y sus tiempos internos. Pero sirve para verificar durante la prueba el comportamiento de cada sensor por separado (por ejemplo, detectar un CSI con falsas alarmas y recalibrarlo en el momento) y comparar distintas calibraciones de un mismo sensor, que sí comparten el mismo funcionamiento. 
 
-Con este cruce de tablas se puede justificar mejor la elección de SQLite, una base de datos relacional que nos permite almcaenar toda la ifnormacion en un único archivo local, sin necesidad de instalar ni mantener un servidor de base de datos, lo que se ajusta a la escala de un sistema de laboratorio como este.
+Con este cruce de tablas se puede justificar mejor la elección de SQLite, una base de datos relacional que nos permite almcaenar toda la información en un único archivo local, sin necesidad de instalar ni mantener un servidor de base de datos, lo que se ajusta a la escala de un sistema de laboratorio como este.
+
+## 30/11 — Medición de latencia de comunicación
+
+La latencia de comunicación es el tiempo que tarda un dato en viajar desde el ESP32 hasta el backend, pasando por el router Wi-Fi y el broker MQTT. Para medirla se necesitan la hora de envio, en el ESP32, y la de llegada, en el backend. Como cada ESP32 tiene su propio reloj, que no está sincronizado con el de la PC, primero hubo que llevar todos los equipos a una misma referencia de tiempo.
+
+Para eso se usó NTP (Network Time Protocol), un protocolo para sincronizar relojes a través de la red. La PC donde corren el broker y el backend se configuró como servidor de hora, se activó el servicio de hora de Windows para que responda consultas de otros equipos, se le indicó que use su propio reloj como referencia (suponiendo que la red del router que se va a utilizar no tiene acceso a internet) y se habilitó en el firewall el puerto que utiliza NTP.
+
+En los firmwares de ambos ESP32 (PIR y CSI) se agregó la sincronización. Al conectarse al Wi-Fi, cada placa consulta la hora a la PC y vuelve a hacerlo cada 5 minutos para corregir el desvío de su reloj. A partir de ahí, cada mensaje que publica incluye un campo nuevo con la hora de envío en milisegundos. Mientras el reloj no está sincronizado, los mensajes se envían sin ese campo.
+
+En el backend, al recibir cada mensaje, se calcula la latencia como la hora de llegada menos la hora de envío. Como ambas horas provienen del mismo reloj de referencia, la diferencia corresponde al tiempo de viaje del dato. Si el mensaje no trae la hora de envío, o la diferencia es mayor a 10 s (lo que indicaría un reloj sin sincronizar), no se calcula la latencia. El valor obtenido se guarda junto con cada muestra en la base de datos y se muestra en la web.
+
+La precisión de la medición depende de la sincronización por Wi-Fi, que tiene un error de algunos milisegundos. Es pequeño frente a las latencias medidas, del orden de 100 ms.
+
+Archivos modificados:
+
+- firmware/pir/src/network.cpp y firmware/csi_router/src/network.cpp: Acá se agreo la sincronización por NTP de cada ESP32 al conectarse al Wi-Fi (y se repite cada 5 min).
+- firmware/pir/include/config.h y firmware/csi_router/include/config.h: Se agregó NTP_SERVER, que usa la misma dirección que MQTT_HOST (la PC del backend).
+- backend/app/schemas/telemetry.py: Ahora	los mensajes aceptan el campo opcional sent_at_ms.
+- backend/app/telemetry.py:	Si el mensaje trae sent_at_ms, calcula la latencia como hora de llegada menos hora de envío. Si no lo trae, o la diferencia supera los 10 s (reloj sin sincronizar), queda como antes.
