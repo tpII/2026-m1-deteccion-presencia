@@ -479,6 +479,7 @@ En esta última prueba, se midió por primera vez la latencia en ambos métodos.
 - Latencia de detección: Es el tiempo que tarda cada método en reflejar la entrada o la salida de una persona. Se calculó con las horas originales de la base de datos, desde la marca manual hasta el cambio de estado de cada sensor. En esta prueba hubo una sola entrada y una sola salida, por lo que los valores obtenidos son de referencia y podrian cambiar si la configuración y ubicacion de los elementos de hardware se disponen de otra manera en la habitación:
 
 --> Entrada: La detección del CSI comenzó entre 1 y 2 s después que la del PIR, en coincidencia con las pruebas anteriores, en las que la persona ingresó a la habitación por la linea de visión del PIR.
+
 --> Salida: el PIR volvió a indicar ausencia 6,7 s antes que el CSI.
 
 
