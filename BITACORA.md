@@ -443,7 +443,7 @@ Archivos modificados:
 
 En el dia de la fecha, nos entregaron otro ruter para que probemos como funciona la detección por CSI. La idea es que, si funciona, poder hacer la demo final con este ruter en el aula.
 
-<img width="1200" height="1600" alt="router" src="https://github.com/user-attachments/assets/9e42bf62-3b5c-413b-87ae-196e82cfcc14" />
+<img width="800" height="300" alt="router" src="https://github.com/user-attachments/assets/9e42bf62-3b5c-413b-87ae-196e82cfcc14" />
 
 Para evitar problemas durante las pruebas, buscamos una hoja de datos del ruter para verificar que cumpla con las especificaciones que necesitamos:
 
