@@ -438,3 +438,24 @@ Archivos modificados:
 - firmware/pir/include/config.h y firmware/csi_router/include/config.h: Se agregó NTP_SERVER, que usa la misma dirección que MQTT_HOST (la PC del backend).
 - backend/app/schemas/telemetry.py: Ahora	los mensajes aceptan el campo opcional sent_at_ms.
 - backend/app/telemetry.py:	Si el mensaje trae sent_at_ms, calcula la latencia como hora de llegada menos hora de envío. Si no lo trae, o la diferencia supera los 10 s (reloj sin sincronizar), queda como antes.
+
+## 30/11 — Pruebas con otro ruter de la cátedra
+
+En el dia de la fecha, nos entregaron otro ruter para que probemos como funciona la detección por CSI. La idea es que, si funciona, poder hacer la demo final con este ruter en el aula.
+
+<img width="1200" height="1600" alt="router" src="https://github.com/user-attachments/assets/9e42bf62-3b5c-413b-87ae-196e82cfcc14" />
+
+Para evitar problemas durante las pruebas, buscamos una hoja de datos del ruter para verificar que cumpla con las especificaciones que necesitamos:
+
+| Tenda N301|
+|---------|
+| https://static.tenda.com.cn/tdeweb/download/N301/N301%20Datasheet.pdf |
+
+De esta datasheet podemos sacar que el router cumple el estándar IEEE 802.11n, que como ya investigamos previamente, es la norma que define la comunicación Wi-Fi. A diferencia de la versión anterior, 802.11g (como la del router TP-Link que nos habian dado desde la cátedra la primera vez), los paquetes 802.11n incluyen el campo de entrenamiento HT-LTF, del que se obtienen las subportadoras utilizadas por el algoritmo. Además, el router opera en la banda de 2,4 GHz, la única compatible con el ESP32.
+
+Lo que no se puede saber de antemano es si este router transmite de forma consistente, como el router con el que estuvimos haciendo pruebas anteriormente, o si mezcla velocidades como el iPhone. Para saberlo, primero ejecutamos la misma prueba que hicimos sobre el iPhone. Cargamos los datos del router y la IP de host en config.h, flasheamos la ESP y abrimos el serial monitor para poder observar los MCS de los paquetes:
+
+<img width="836" height="319" alt="serial_monitor" src="https://github.com/user-attachments/assets/93c672ac-d9f6-4392-bd58-81a903c15d84" />
+
+En la salida del monitor serie se observa que todos los paquetes recibidos tienen el mismo formato (384 bytes, con STBC), lo que indica que transmite con al menos dos antenas y siempre de la misma manera. Además, casi todos llegaron en MCS 7, en cada ventana de 10 s se registraron entre 252 y 258 paquetes con esa velocidad, y solo ocasionalmente un paquete aislado en MCS 6. Se recibieron unos 25 paquetes por segundo. Este comportamiento es similar al del router utilizado en las pruebas anteriores, y opuesto al del iPhone, que alternaba constantemente entre velocidades de MCS 0 a 5. Por lo que, se espera que el CSI funcione correctamente con este router.
+
