@@ -443,7 +443,7 @@ Archivos modificados:
 
 En el dia de la fecha, nos entregaron otro ruter para que probemos como funciona la detección por CSI. La idea es que, si funciona, poder hacer la demo final con este ruter en el aula.
 
-<img width="300" height="800" alt="router" src="https://github.com/user-attachments/assets/9e42bf62-3b5c-413b-87ae-196e82cfcc14" />
+<img width="600" height="532" alt="router" src="https://github.com/user-attachments/assets/c23ce52a-5337-406f-aef4-0e30fc45423a" />
 
 Para evitar problemas durante las pruebas, buscamos una hoja de datos del ruter para verificar que cumpla con las especificaciones que necesitamos:
 
@@ -451,7 +451,7 @@ Para evitar problemas durante las pruebas, buscamos una hoja de datos del ruter 
 |---------|
 | https://static.tenda.com.cn/tdeweb/download/N301/N301%20Datasheet.pdf |
 
-De esta datasheet podemos sacar que el router cumple el estándar IEEE 802.11n, que como ya investigamos previamente, es la norma que define la comunicación Wi-Fi. A diferencia de la versión anterior, 802.11g (como la del router TP-Link que nos habian dado desde la cátedra la primera vez), los paquetes 802.11n incluyen el campo de entrenamiento HT-LTF, del que se obtienen las subportadoras utilizadas por el algoritmo. Además, el router opera en la banda de 2,4 GHz, la única compatible con el ESP32.
+De esta datasheet podemos sacar que el router cumple el estándar IEEE 802.11n, que como ya investigamos previamente, es la norma que define la comunicación Wi-Fi. A diferencia de la versión anterior, 802.11g (como la del router TP-Link que nos habian dado la primera vez), los paquetes 802.11n incluyen el campo de entrenamiento HT-LTF, del que se obtienen las subportadoras utilizadas por el algoritmo. Además, el router opera en la banda de 2,4 GHz, la única compatible con el ESP32.
 
 Lo que no se puede saber de antemano es si este router transmite de forma consistente, como el router con el que estuvimos haciendo pruebas anteriormente, o si mezcla velocidades como el iPhone. Para saberlo, primero ejecutamos la misma prueba que hicimos sobre el iPhone. Cargamos los datos del router y la IP de host en config.h, flasheamos la ESP y abrimos el serial monitor para poder observar los MCS de los paquetes:
 
@@ -459,3 +459,35 @@ Lo que no se puede saber de antemano es si este router transmite de forma consis
 
 En la salida del monitor serie se observa que todos los paquetes recibidos tienen el mismo formato (384 bytes, con STBC), lo que indica que transmite con al menos dos antenas y siempre de la misma manera. Además, casi todos llegaron en MCS 7, en cada ventana de 10 s se registraron entre 252 y 258 paquetes con esa velocidad, y solo ocasionalmente un paquete aislado en MCS 6. Se recibieron unos 25 paquetes por segundo. Este comportamiento es similar al del router utilizado en las pruebas anteriores, y opuesto al del iPhone, que alternaba constantemente entre velocidades de MCS 0 a 5. Por lo que, se espera que el CSI funcione correctamente con este router.
 
+## 30/11 — Resultados de las pruebas con el nuevo ruter
+
+Se repitió la prueba conjunta de PIR y CSI con el router de la cátedra, con la misma secuencia de situaciones. Primero habitación vacía, despues persona caminando, persona sentada fuera del campo de visión del PIR y habitación vacía nuevamente. Los datos se procesaron con la misma grilla común de 500 ms, sobre 347 instantes evaluados para ambos sensores.
+
+<img width="1880" height="733" alt="matrices_confusion_grilla" src="https://github.com/user-attachments/assets/206cb51e-9351-4f35-9070-99f2ee29274b" />
+
+<img width="2200" height="1237" alt="linea_de_tiempo_grilla" src="https://github.com/user-attachments/assets/5384cebd-5b75-4783-8c41-061258684198" />
+
+Los resultados fueron muy similares a los obtenidos con el router utilizado en las pruebas anteriores. El CSI detectó a la persona el 100 % del tiempo, incluso sentada fuera del campo de visión del PIR, donde el PIR solo la detectó el 25 % del tiempo, y prácticamente no tuvo falsas alarmas con la habitación vacía. En la línea de tiempo se observa, como antes, que con la persona quieta el indicador de movimiento se acerca a su umbral y es el indicador de forma el que sostiene la detección.
+
+Estos resultados confirman que, con un emisor que transmite de forma estable, el método CSI funciona de manera consistente con distintos routers. El router de la cátedra será el utilizado en la demo final.
+
+
+# Resultado obtenido en la medición de latencia:
+
+En esta última prueba, se midió por primera vez la latencia en ambos métodos. Se analizaron dos tipos de latencia, que miden cosas distintas.
+
+- Latencia de detección: Es el tiempo que tarda cada método en reflejar la entrada o la salida de una persona. Se calculó con las horas originales de la base de datos, desde la marca manual hasta el cambio de estado de cada sensor. En esta prueba hubo una sola entrada y una sola salida, por lo que los valores obtenidos son de referencia y podrian cambiar si la configuración y ubicacion de los elementos de hardware se disponen de otra manera en la habitación:
+
+--> Entrada: La detección del CSI comenzó entre 1 y 2 s después que la del PIR, en coincidencia con las pruebas anteriores, en las que la persona ingresó a la habitación por la linea de visión del PIR.
+--> Salida: el PIR volvió a indicar ausencia 6,7 s antes que el CSI.
+
+
+En la prueba anterior, había ocurrido lo contrario en en la salida, es decir que el PIR indicaba ausencia despues del CSI.
+
+- Latencia de comunicación: Es el tiempo que tarda cada mensaje en viajar desde el ESP32 hasta el backend, medido con los relojes sincronizados por NTP.
+
+  <img width="2200" height="782" alt="latencia_comunicacion_con_mediana" src="https://github.com/user-attachments/assets/a7bd7385-7b6a-4614-b620-b35b33275e3a" />
+
+La mayoría de los mensajes llegó al backend entre unos 30 y 300 ms después de ser enviados 
+
+Se calculó la mediana en ambos casos usando todos los mensajes de la prueba, 2995 del PIR y 6305 del CSI,. La mediana indica que el 50 % de los datos queda por debajo y el 50 % por encima de ese valor.
