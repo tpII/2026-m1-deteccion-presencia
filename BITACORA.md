@@ -492,3 +492,22 @@ En la prueba anterior, había ocurrido lo contrario en en la salida, es decir qu
 La mayoría de los mensajes llegó al backend entre unos 30 y 300 ms después de ser enviados 
 
 Se calculó la mediana en ambos casos usando todos los mensajes de la prueba, 2995 del PIR y 6305 del CSI,. La mediana indica que el 50 % de los datos queda por debajo y el 50 % por encima de ese valor.
+
+## 5/12 — Intento de prueba con un router antiguo (TP‑Link TL‑WA5110G)
+
+Para descartar por completo al primer router que nos dio la cátedra (TP-Link), se intentó configurar como segundo punto de acceso y lograr recibir paquetes CSI para ver qué tipo de paquetes recibia el ESP32 y con qué MCS, en el monitor serial.
+
+Intentos realizados:
+
+- Búsqueda de su red Wi‑Fi: con el router encendido, se listaron desde la PC las redes cercanas (netsh wlan show networks mode=bssid). Se detectaron 32 redes, pero ninguna correspondía a la MAC del equipo indicada en la etiqueta, ni usaba el estándar 802.11g. Prueba fallida.
+- Conexión al router de la casa: se conectó el TP‑Link por cable a un puerto LAN del router del departamento, alimentado con su fuente. La luz del puerto LAN se encendió, pero la dirección escrita a mano sobre el equipo (192.168.0.100) no respondió al ping ("Host de destino inaccesible"). Para llegar a la dirección de fábrica (192.168.1.254), se le agregó a la PC una segunda dirección del mismo rango (192.168.1.50). Tampoco hubo respuesta. Prueba fallida.
+- La tabla de equipos detectados por la PC (arp -a) solo mostró el router de la casa;
+- Por último, se reseteó el TP‑Link y se lo conectó por cable directo a una notebook con puerto de red. Nuevamente, no respondió al ping de su dirección de fábricas, ni se pudo abrir su página de configuración.
+
+
+No se pudo acceder al equipo de ninguna forma, así que se descartó por completo la prueba con este router. De todas formas, según la hoja de datos del fabricante, el equipo no serviría para este proyecto ya que es un punto de acceso que solo soporta los estándares IEEE 802.11g e IEEE 802.11b. No soporta 802.11n, la norma que agrega el campo HT‑LTF y los índices MCS. El detector del Caso 2 usa justamente las 55 subportadoras del HT‑LTF, que un router 802.11g no transmite. Por eso, para el CSI se necesita un router que soporte al menos 802.11n, como el router del departamento o el Tenda N301 usados en las pruebas. 
+
+
+Fuentes:
+
+TP‑Link, Hoja de datos TL‑WA5110G V2 (ES): https://static.tp-link.com/resources/document/TL-WA5110G_V2_Datasheet_ES.pdf
