@@ -29,7 +29,10 @@ async def service(monkeypatch):
     await init_db()
     ExperimentClock.elapsed = 0.0
     monkeypatch.setattr(telemetry, "datetime", ExperimentClock)
-    monkeypatch.setattr(telemetry, "time", SimpleNamespace(monotonic=lambda: ExperimentClock.elapsed))
+    monkeypatch.setattr(
+        telemetry, "time",
+        SimpleNamespace(monotonic=lambda: ExperimentClock.elapsed, perf_counter=lambda: ExperimentClock.elapsed),
+    )
     monkeypatch.setattr(calibration_repository, "datetime", ExperimentClock)
     service = telemetry.TelemetryService(TelemetryState(), TelemetryRepository())
     monkeypatch.setattr(observations, "telemetry_service", service)
