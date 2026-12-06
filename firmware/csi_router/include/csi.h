@@ -17,3 +17,4 @@ bool startCsi(const uint8_t *routerMac);
 bool startPingToGateway(uint32_t intervalMs);
 bool takeCsiAmplitudes(float *amplitudes);  // true si había un paquete pendiente
 CsiStats csiStats();
+void printCsiSignatures();  // diagnóstico: paquetes por tipo en los últimos 10 s

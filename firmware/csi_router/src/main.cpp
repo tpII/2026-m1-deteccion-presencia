@@ -44,7 +44,9 @@ void reportEveryTenSeconds() {
                 (unsigned long)stats.received, (unsigned long)published, (unsigned long)publishFailures,
                 (unsigned long)stats.dropped, (unsigned long)stats.withoutHtLtf,
                 wifiConnected() ? "ok" : "desconectado", mqttConnected() ? "ok" : "desconectado");
-}
+
+  printCsiSignatures();        
+    }
 
 void setup() {
   Serial.begin(115200);
