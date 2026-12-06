@@ -30,7 +30,8 @@ def plot_timeline(ev, samples, cal, *, out_dir, grid_s, names, title, local):
     ax.set_yticks([2.5, 1.5, 0.5], [label for _, label, _ in rows])
     ax.tick_params(axis='y', length=0, labelsize=9, labelcolor=INK)
     ax.set_ylim(0, 3.9)
-    style(ax); ax.spines['left'].set_visible(False)
+    style(ax)
+    ax.spines['left'].set_visible(False)
     ax.set_title(f'Estado de cada sensor en la grilla común de {grid_s * 1000:.0f} ms '
                  '(gris: instantes no evaluados)', loc='left', fontsize=10, color=INK, pad=4)
     for s in names:
@@ -51,7 +52,9 @@ def plot_timeline(ev, samples, cal, *, out_dir, grid_s, names, title, local):
         axx.text(x[-1], thr, f' umbral {thr:.3f}'.replace('.', ','), va='bottom', ha='right', fontsize=8.5,
                  color=INK2)
         axx.set_ylim(0, max(np.nanmax(v), thr) * 1.15)
-        style(axx); axx.grid(axis='y', color=GRID, lw=0.8); axx.set_axisbelow(True)
+        style(axx)
+        axx.grid(axis='y', color=GRID, lw=0.8)
+        axx.set_axisbelow(True)
         axx.set_title(f'CSI: indicador de {name} (muestras originales)', loc='left', fontsize=10, color=INK)
     axes[-1].set_xlim(0, x[-1] + grid_s / 60)
     hora0 = datetime.fromtimestamp(t0, local).strftime('%H:%M:%S')

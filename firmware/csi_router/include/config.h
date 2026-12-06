@@ -17,7 +17,7 @@
 //router de prueba de la catedra:
 constexpr char WIFI_SSID[] = "Tenda_1DB960"; 
 constexpr char WIFI_PASSWORD[] = "7TFDYaKA";
-constexpr char MQTT_HOST[] = "192.168.0.101";
+constexpr char MQTT_HOST[] = "192.168.0.103";
 //---------------------------------------------
 constexpr uint16_t MQTT_PORT = 1883;
 constexpr char MQTT_TOPIC[] = "sensores/csi/amplitudes";

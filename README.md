@@ -83,7 +83,7 @@ pio run --project-dir firmware/pir
 pio run --project-dir firmware/pir --target upload
 ```
 
-La placa configurada es `upesy_wroom`, como en el proyecto de Bernardo. El puerto USB se detecta automáticamente; no se fija `COM9`. El firmware mantiene GPIO27 con `INPUT_PULLDOWN`, mensajes Serial a 115200 baud y muestreo nominal cada 500 ms. MQTT y Serial funcionan desde el mismo programa. Más detalles en [firmware/pir/README.md](firmware/pir/README.md).
+La placa configurada es `upesy_wroom`, como en el proyecto de Bernardo. El puerto USB se detecta automáticamente; no se fija `COM9`. El firmware mantiene GPIO27 con `INPUT_PULLDOWN`, mensajes Serial a 115200 baud y muestreo nominal cada 100 ms (10 Hz). MQTT y Serial funcionan desde el mismo programa. Más detalles en [firmware/pir/README.md](firmware/pir/README.md).
 
 ## Comprobar el proyecto
 

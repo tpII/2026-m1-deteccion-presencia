@@ -57,8 +57,9 @@ struct Signature {
   uint32_t count;
   float ampSum;
 };
+portMUX_TYPE statsMux = portMUX_INITIALIZER_UNLOCKED;
 Signature signatures[8];
-volatile uint32_t filteredOut = 0;
+uint32_t filteredOut = 0;
 
 uint32_t signatureKey(const wifi_csi_info_t *info) {
   return ((uint32_t)info->len << 16) | ((uint32_t)info->rx_ctrl.sig_mode << 12) |
@@ -90,14 +91,16 @@ void csiCallback(void *, wifi_csi_info_t *info) {
     const int real = htltf[2 * positions[i] + 1];
     sum += sqrtf((float)(real * real + imag * imag));
   }
-  countSignature(signatureKey(info), sum / CSI_SUBCARRIERS);
-
-  if ((REQUIRED_LEN && info->len != REQUIRED_LEN) ||
-    (REQUIRED_STBC >= 0 && info->rx_ctrl.stbc != REQUIRED_STBC) ||
-    info->rx_ctrl.mcs < MIN_MCS || info->rx_ctrl.mcs > MAX_MCS) {
-    filteredOut++;
-    return;
-  }
+  const uint32_t key = signatureKey(info);
+  const float meanAmp = sum / CSI_SUBCARRIERS;
+  const bool rejected = (REQUIRED_LEN && info->len != REQUIRED_LEN) ||
+                        (REQUIRED_STBC >= 0 && info->rx_ctrl.stbc != REQUIRED_STBC) ||
+                        info->rx_ctrl.mcs < MIN_MCS || info->rx_ctrl.mcs > MAX_MCS;
+  portENTER_CRITICAL(&statsMux);
+  countSignature(key, meanAmp);
+  if (rejected) filteredOut++;
+  portEXIT_CRITICAL(&statsMux);
+  if (rejected) return;
   CsiBlock block;
   memcpy(block.data, htltf, BLOCK_BYTES);
   if (xQueueSend(queue, &block, 0) != pdTRUE) dropped++;
@@ -160,14 +163,20 @@ CsiStats csiStats() {
 }
 
 void printCsiSignatures() {
-  Serial.printf("  Tipos de paquete (ultimos 10 s) | descartados por filtro: %lu\n", (unsigned long)filteredOut);
-  for (Signature &s : signatures) {
+  Signature snapshot[8];
+  portENTER_CRITICAL(&statsMux);
+  memcpy(snapshot, signatures, sizeof(snapshot));
+  memset(signatures, 0, sizeof(signatures));
+  const uint32_t discarded = filteredOut;
+  filteredOut = 0;
+  portEXIT_CRITICAL(&statsMux);
+
+  Serial.printf("  Tipos de paquete (ultimos 10 s) | descartados por filtro: %lu\n", (unsigned long)discarded);
+  for (const Signature &s : snapshot) {
     if (s.count == 0) continue;
     Serial.printf("    largo %3lu | modo %lu | STBC %lu | MCS %2lu -> %4lu paquetes, amplitud media %.1f\n",
                   (unsigned long)(s.key >> 16), (unsigned long)((s.key >> 12) & 0xF),
                   (unsigned long)((s.key >> 8) & 0xF), (unsigned long)(s.key & 0xFF),
                   (unsigned long)s.count, s.ampSum / s.count);
-    s = Signature{0, 0, 0};
   }
-  filteredOut = 0;
 }

@@ -113,7 +113,7 @@ bool publishAmplitudes(const float *amplitudes, size_t count) {
   if (!mqttClient.connected()) return false;
   char payload[900];
   int length = snprintf(payload, sizeof(payload), "{\"case_id\":\"csi_router\",\"source\":\"%s\",\"amplitudes\":[", nodeId);
-  for (size_t i = 0; i < count && length < (int)sizeof(payload) - 16; i++) {
+  for (size_t i = 0; i < count && length < (int)sizeof(payload) - 48; i++) {
     length += snprintf(payload + length, sizeof(payload) - length, i ? ",%.1f" : "%.1f", amplitudes[i]);
   }
   char sentAt[40];

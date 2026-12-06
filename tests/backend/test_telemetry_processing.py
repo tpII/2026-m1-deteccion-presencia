@@ -5,6 +5,7 @@ from unittest.mock import AsyncMock
 
 import pytest
 
+from app import telemetry
 from app.database import init_db
 from app.repositories import telemetry_repository
 from app.repositories.telemetry_repository import TelemetryRepository
@@ -125,3 +126,30 @@ async def test_shutdown_drains_mqtt_before_final_flush():
     repository.flush.side_effect = lambda: order.append("flush")
     await service.shutdown()
     assert order == ["stop", "flush"]
+
+
+@pytest.mark.parametrize("sent_at_ms,fallback,expected", [
+    (1_760_000_000_000 - 12, 0.0, 12.4),
+    (1_760_000_000_000 + 1, 0.0, -0.6),
+    (1_760_000_000_000 - 10_001, 4.2, 4.2),
+    (None, 3.5, 3.5),
+])
+def test_ntp_communication_latency_handles_skew_and_unsynced_clocks(sent_at_ms, fallback, expected):
+    sample = TelemetrySample(case_id="pir", presence=False, raw_value=0, latency_ms=fallback, sent_at_ms=sent_at_ms)
+    received_ms = 1_760_000_000_000.44
+    assert TelemetryService._communication_latency_ms(sample, received_ms) == pytest.approx(expected)
+
+
+def test_csi_processing_time_logs_summary_every_thousand_packets(monkeypatch):
+    service = TelemetryService(TelemetryState(), TelemetryRepository())
+    logged = []
+    monkeypatch.setattr(telemetry.logger, "info", lambda msg, *args: logged.append(msg % args))
+    for i in range(999):
+        service._log_processing_time(float(i + 1))
+    assert logged == []
+    assert len(service._processing_times_ms) == 999
+    service._log_processing_time(1000.0)
+    assert len(logged) == 1
+    assert "Procesamiento CSI (1000 paquetes)" in logged[0]
+    assert service._processing_times_ms == []
+

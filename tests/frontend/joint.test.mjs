@@ -23,7 +23,7 @@ test('la prueba conjunta muestra ambas fuentes sin secciones eliminadas y calibr
     data: {
       statuses: [
         { case_id: 'pir', is_connected: true, can_record_trial: true, presence: false, total_samples: 20, current_latency_ms: 0 },
-        { case_id: 'csi_router', is_connected: true, can_record_trial: true, presence: true, total_samples: 90, current_latency_ms: 0 },
+        { case_id: 'csi_router', is_connected: true, can_record_trial: true, presence: true, total_samples: 90, current_latency_ms: -0.5 },
       ],
       cases: {
         pir: { raw_points: [{ timestamp: 1000, value: 0 }] },
@@ -41,8 +41,10 @@ test('la prueba conjunta muestra ambas fuentes sin secciones eliminadas y calibr
   assert.match(document.body.textContent, /2 de 2 sensores en línea/);
   assert.match(pirPanel.textContent, /SIN MOVIMIENTO/);
   assert.match(pirPanel.textContent, /20/);
+  assert.match(pirPanel.textContent, /Sin medir/);
   assert.match(csiPanel.textContent, /PRESENCIA/);
   assert.match(csiPanel.textContent, /90/);
+  assert.match(csiPanel.textContent, /-0\.5 ms/);
   assert.equal(pirPanel.querySelectorAll('[_echarts_instance_] svg').length, 1);
   assert.equal(csiPanel.querySelectorAll('.joint-csi-indicators [_echarts_instance_] svg').length, 2);
   assert.match(csiPanel.textContent, /Movimiento del canal.*Forma del canal/);

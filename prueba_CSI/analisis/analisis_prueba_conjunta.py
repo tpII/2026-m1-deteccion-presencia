@@ -19,8 +19,10 @@ from datetime import datetime, timedelta, timezone
 
 import numpy as np
 
-from analisis_prueba_conjunta_plots import (COLORS, GRID, INK, INK2, style,
-                                            plot_matrices as _plot_matrices, plot_timeline as _plot_timeline)
+from analisis_prueba_conjunta_plots import (
+    COLORS as COLORS, GRID as GRID, INK as INK, INK2 as INK2, style as style,
+    plot_matrices as _plot_matrices, plot_timeline as _plot_timeline,
+)
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 DB = sys.argv[1] if len(sys.argv) > 1 else os.path.join(HERE, '..', '..', 'backend', 'presence-hardware.db')

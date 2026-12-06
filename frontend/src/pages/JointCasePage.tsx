@@ -14,7 +14,7 @@ function SensorReadings({ status }: { status?: CaseCurrentStatus }) {
   return (
     <dl className="method-readings">
       <div><dt>Muestras recibidas</dt><dd>{status?.total_samples ?? 0}</dd></div>
-      <div><dt>Latencia</dt><dd>{status?.is_connected && latency > 0 ? `${latency} ms` : 'Sin medir'}</dd></div>
+      <div><dt>Latencia</dt><dd>{status?.is_connected && latency !== 0 ? `${latency} ms` : 'Sin medir'}</dd></div>
     </dl>
   );
 }

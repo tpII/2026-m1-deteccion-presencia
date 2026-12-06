@@ -88,7 +88,9 @@ def plot_latency(lat):
     ax.set_xlabel('minutos desde el inicio de la prueba (17:26:12 hora local)', fontsize=9, color=base.INK2)
     ax.set_ylabel('latencia (ms, escala logarítmica)', fontsize=9, color=base.INK2)
     ax.legend(frameon=False, fontsize=9, labelcolor=base.INK2, markerscale=4, loc='upper left')
-    base.style(ax); ax.grid(color=base.GRID, lw=0.8); ax.set_axisbelow(True)
+    base.style(ax)
+    ax.grid(color=base.GRID, lw=0.8)
+    ax.set_axisbelow(True)
     fig.suptitle('Latencia de comunicación ESP32 → backend de cada mensaje', x=0.06, ha='left', fontsize=13,
                  fontweight='bold', color=base.INK)
     fig.subplots_adjust(top=0.88, left=0.07, right=0.98, bottom=0.14)

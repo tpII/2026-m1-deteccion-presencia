@@ -43,7 +43,8 @@ def plot_timeline(samples, marks, cal, out_dir, names):
     ax.set_yticks([2.5, 1.5, 0.5], [label for _, label in rows])
     ax.tick_params(axis='y', length=0, labelsize=9, labelcolor=INK)
     ax.set_ylim(0, 3.9)
-    style(ax); ax.spines['left'].set_visible(False)
+    style(ax)
+    ax.spines['left'].set_visible(False)
     ax.set_title('Detección de presencia (barra = presencia detectada)', loc='left', fontsize=10, color=INK, pad=4)
     t, _, _, _, scene = samples['csi_router']
     x = to_min(t, t0)
@@ -66,7 +67,9 @@ def plot_timeline(samples, marks, cal, out_dir, names):
         axx.text(to_min(t, t0)[-1], thr, f' umbral {thr:.3f}'.replace('.', ','), va='bottom', ha='right',
                  fontsize=8.5, color=INK2)
         axx.set_ylim(0, None)
-        style(axx); axx.grid(axis='y', color=GRID, lw=0.8); axx.set_axisbelow(True)
+        style(axx)
+        axx.grid(axis='y', color=GRID, lw=0.8)
+        axx.set_axisbelow(True)
         axx.set_title(f'CSI: indicador de {name}', loc='left', fontsize=10, color=INK)
     axes[-1].set_xlim(0, to_min(samples['csi_router'][0], t0)[-1])
     axes[-1].set_xlabel('minutos desde la primera marca (10:41:35 hora local)', fontsize=9, color=INK2)
