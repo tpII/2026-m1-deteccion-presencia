@@ -8,7 +8,7 @@ from app.repositories.telemetry_repository import telemetry_repo
 from app.constants import CaseId
 
 
-@pytest.mark.parametrize("path", ["telemetry/pir/history", "metrics/pir/trials"])
+@pytest.mark.parametrize("path", ["telemetry/pir/history"])
 @pytest.mark.parametrize("limit", [-1, 0, 501])
 async def test_history_queries_reject_unbounded_limits(path, limit):
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:

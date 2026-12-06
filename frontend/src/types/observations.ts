@@ -1,7 +1,9 @@
-import type { LiveTrialCase, TrialScenario } from './metrics';
+import type { CaseId } from './telemetry';
+
+export type TrialScenario = 'absent' | 'present';
 
 export interface ObservationInput {
-  case_id: LiveTrialCase;
+  case_id: CaseId;
   environment: string;
   scenario: TrialScenario | null;
   observed_at: string;
@@ -10,26 +12,4 @@ export interface ObservationInput {
 export interface Observation extends ObservationInput {
   id: number;
   received_at: string;
-}
-
-export interface ObservationReport {
-  marks: Observation[];
-  samples: {
-    id: number;
-    timestamp: string;
-    detected_presence: boolean;
-    observation_id: number;
-    scenario: TrialScenario;
-    result: 'correct' | 'false_positive' | 'false_negative';
-  }[];
-  calibrations: {
-    id: number;
-    started_at: string;
-    finished_at: string | null;
-    outcome: string;
-    sample_count: number | null;
-    evaluated: number;
-    false_positives: number;
-    false_negatives: number;
-  }[];
 }

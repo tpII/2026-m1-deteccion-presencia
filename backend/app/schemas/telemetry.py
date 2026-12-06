@@ -1,10 +1,11 @@
 from datetime import datetime, timezone
-from typing import Literal
+from typing import Annotated, Literal
 
-from pydantic import BaseModel, Field, FiniteFloat
+from pydantic import BaseModel, Field, FiniteFloat, StringConstraints
 from app.constants import CaseId
-from app.schemas.metrics import Environment
 from app.signal_processing.presence_detector import CALIBRATION_DELAY_SECONDS, CALIBRATION_SECONDS
+
+Environment = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100)]
 
 
 class SignalPoint(BaseModel):

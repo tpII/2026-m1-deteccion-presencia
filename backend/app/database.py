@@ -4,6 +4,8 @@ import aiosqlite
 
 from app.config import settings
 
+OBSOLETE_TABLES = ("trials", "csi_captures", "pir_usb_readings")
+
 
 @asynccontextmanager
 async def get_db_connection():
@@ -20,30 +22,38 @@ async def add_missing_columns(db, table: str, columns: dict[str, str]) -> None:
             await db.execute(f"ALTER TABLE {table} ADD COLUMN {name} {column_type}")
 
 
+async def drop_empty_obsolete_tables(db) -> None:
+    for table in OBSOLETE_TABLES:
+        async with db.execute(
+            "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?",
+            (table,),
+        ) as cursor:
+            if await cursor.fetchone() is None:
+                continue
+        async with db.execute(f"SELECT 1 FROM {table} LIMIT 1") as cursor:
+            if await cursor.fetchone() is None:
+                await db.execute(f"DROP TABLE {table}")
+
+
 async def init_db() -> None:
     settings.database_path.parent.mkdir(parents=True, exist_ok=True)
 
     async with get_db_connection() as db:
         await db.execute("BEGIN IMMEDIATE")
+        await drop_empty_obsolete_tables(db)
+        await db.execute("DROP INDEX IF EXISTS idx_telemetry_case_timestamp")
+
         await db.execute("""
-            CREATE TABLE IF NOT EXISTS trials (
+            CREATE TABLE IF NOT EXISTS csi_calibration_events (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 case_id TEXT NOT NULL,
-                timestamp TEXT NOT NULL,
-                ground_truth INTEGER NOT NULL,
-                detected_presence INTEGER NOT NULL,
-                is_correct INTEGER NOT NULL,
-                latency_ms REAL NOT NULL,
-                score REAL,
-                notes TEXT,
-                environment TEXT,
-                scenario TEXT
+                started_at TEXT NOT NULL,
+                environment TEXT
             )
         """)
-        await add_missing_columns(db, "trials", {
-            "environment": "TEXT", "scenario": "TEXT",
-            "observed_at": "TEXT", "sample_received_at": "TEXT",
-            "telemetry_id": "INTEGER REFERENCES telemetry(id)",
+        await add_missing_columns(db, "csi_calibration_events", {
+            "finished_at": "TEXT", "outcome": "TEXT", "profile_json": "TEXT",
+            "movement_threshold": "REAL", "shape_threshold": "REAL", "sample_count": "INTEGER",
         })
 
         await db.execute("""
@@ -79,17 +89,14 @@ async def init_db() -> None:
             ON telemetry(timestamp DESC, id DESC)
         """)
         await db.execute("""
-            CREATE TABLE IF NOT EXISTS csi_calibration_events (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                case_id TEXT NOT NULL,
-                started_at TEXT NOT NULL,
-                environment TEXT
-            )
+            CREATE INDEX IF NOT EXISTS idx_telemetry_calibration
+            ON telemetry(calibration_id, case_id) WHERE calibration_id IS NOT NULL
         """)
-        await add_missing_columns(db, "csi_calibration_events", {
-            "finished_at": "TEXT", "outcome": "TEXT", "profile_json": "TEXT",
-            "movement_threshold": "REAL", "shape_threshold": "REAL", "sample_count": "INTEGER",
-        })
+        await db.execute("""
+            CREATE INDEX IF NOT EXISTS idx_telemetry_run_time
+            ON telemetry(case_id, timestamp DESC) WHERE run_id IS NOT NULL
+        """)
+
         await db.execute("""
             CREATE TABLE IF NOT EXISTS observations (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -105,14 +112,7 @@ async def init_db() -> None:
             CREATE INDEX IF NOT EXISTS idx_observations_timeline
             ON observations(case_id, run_id, observed_at DESC, id DESC)
         """)
-        await db.execute("""
-            CREATE INDEX IF NOT EXISTS idx_telemetry_calibration
-            ON telemetry(calibration_id, case_id) WHERE calibration_id IS NOT NULL
-        """)
-        await db.execute("""
-            CREATE INDEX IF NOT EXISTS idx_telemetry_run_time
-            ON telemetry(case_id, timestamp DESC) WHERE run_id IS NOT NULL
-        """)
+
         await db.execute("""
             CREATE VIEW IF NOT EXISTS evaluated_samples AS
             SELECT sample.id, sample.case_id, sample.timestamp, sample.calibration_id,
@@ -133,23 +133,6 @@ async def init_db() -> None:
             WHERE sample.run_id IS NOT NULL AND mark.scenario IS NOT NULL
               AND (sample.case_id = 'pir' OR sample.calibration_state = 'calibrado')
               AND (sample.calibration_id IS NULL OR mark.observed_at >= calibration.finished_at)
-        """)
-        await db.execute("""
-            CREATE INDEX IF NOT EXISTS idx_telemetry_case_timestamp
-            ON telemetry(case_id, timestamp) WHERE amplitudes_json IS NOT NULL
-        """)
-        await db.execute("""
-            CREATE TABLE IF NOT EXISTS csi_captures (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                environment TEXT NOT NULL,
-                activity TEXT NOT NULL CHECK (activity IN ('empty', 'walking', 'seated')),
-                starts_at TEXT NOT NULL,
-                ends_at TEXT NOT NULL
-            )
-        """)
-        await db.execute("""
-            CREATE INDEX IF NOT EXISTS idx_csi_captures_environment
-            ON csi_captures(environment, activity, id DESC)
         """)
 
         await db.commit()

@@ -56,10 +56,10 @@ Las declaraciones compartidas están en `include/`. Todos estos módulos tienen 
 
 `analisis/analizar_csi.py` procesa logs después de grabarlos. `analisis/reproducir_log_mqtt.py` publica una grabación por MQTT respetando sus tiempos; esa reproducción no es captura del ambiente actual. Los requisitos del análisis son NumPy, pandas y matplotlib; la reproducción necesita NumPy y paho-mqtt.
 
-El reproductor publica `online/offline` en `sensores/csi/estado_esp32`, con QoS 1 y retain, igual que el firmware. Registra última voluntad y confirma `offline` al terminar normalmente. Debe usarse con la placa CSI desconectada: ambos comparten los tópicos del Caso 2.
+El reproductor publica `online/offline` en `sensores/csi/estado_esp32`, con QoS 1 y retain, igual que el firmware. Registra última voluntad y confirma `offline` al terminar normalmente. Debe usarse con la placa CSI desconectada: ambos comparten los tópicos MQTT del sensor CSI.
 
 En el análisis, `csi_parse.py` lee los registros, `csi_detect.py` calcula indicadores, `analizar_csi.py` selecciona tramos y escribe el resumen, y `csi_plots.py` genera las figuras. Las capturas y los resultados del análisis se guardan localmente.
 
 Para una adquisición en vivo que publique directamente en el dashboard, cargar **`firmware/csi_router/`**, que calcula 55 amplitudes y las publica en `sensores/csi/amplitudes`. El backend usa el vector completo para calcular movimiento y forma y lo guarda en SQLite junto con la amplitud media del paquete.
 
-La web se inicia con `./start.sh` o `.\start.bat`. El Caso 2 permite calibrar CSI y el Caso 3 lo muestra junto con PIR. Esta captura Serial funciona de forma independiente. [Iniciar con un comando](../README.md#iniciar-con-un-comando).
+La web se inicia con `./start.sh` o `.\start.bat`. La pantalla principal **PIR + CSI** (`/`) permite calibrar CSI y mostrarlo junto con PIR. Esta captura Serial funciona de forma independiente. [Iniciar con un comando](../README.md#iniciar-con-un-comando).

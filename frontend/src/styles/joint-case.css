@@ -3,7 +3,7 @@
   gap: 0.7rem;
 }
 
-.joint-overview, .joint-preparation, .joint-sensor, .joint-subcarriers {
+.joint-overview, .joint-preparation, .joint-sensor {
   padding: 0.75rem 1rem;
 }
 
@@ -33,20 +33,6 @@
 .joint-overview .sensor-topics {
   gap: 0.4rem 1rem;
   margin-block: 0.4rem 0;
-}
-
-.joint-chart-links {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.25rem 1rem;
-  font-size: 0.82rem;
-  font-weight: 600;
-}
-
-.joint-chart-links a {
-  display: inline-flex;
-  align-items: center;
-  min-height: 1.8rem;
 }
 
 .joint-chart-section { scroll-margin-top: 6rem; }
@@ -135,7 +121,7 @@
   font-size: 0.82rem;
 }
 
-.joint-sensor .muted, .joint-subcarriers .csi-capture-panel > p { font-size: 0.82rem; }
+.joint-sensor .muted { font-size: 0.82rem; }
 
 .joint-signal {
   min-width: 0;
@@ -149,16 +135,6 @@
 }
 
 @media (min-width: 1260px) {
-  .joint-overview {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    align-items: center;
-    gap: 0.3rem 1rem;
-  }
-
-  .joint-overview-heading { grid-column: 1 / -1; }
-  .joint-overview .sensor-topics { margin-block: 0; }
-
   .joint-sensor .live-trial:has(> .live-trial-method) {
     grid-template-columns: minmax(0, 8.75rem) minmax(0, 1fr) minmax(0, 20rem);
   }
@@ -184,7 +160,6 @@
 
 @media (max-width: 768px) {
   .joint-page { --joint-signal-height: 150px; }
-  .joint-chart-links a { min-height: 2.75rem; }
   .joint-chart-section { scroll-margin-top: 9rem; }
   .joint-preparation-controls, .joint-sensor .live-trial { grid-template-columns: minmax(0, 1fr); }
   .joint-calibration { padding-inline-start: 0; border: 0; }

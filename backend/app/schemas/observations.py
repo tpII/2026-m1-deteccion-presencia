@@ -1,30 +1,25 @@
-from typing import Literal, Self
+from typing import Literal
 
-from pydantic import AwareDatetime, BaseModel, model_validator
+from pydantic import AwareDatetime, BaseModel
 
-from app.schemas.metrics import Environment, TrialScenario
+from app.schemas.telemetry import Environment
 
 MeasuredCase = Literal["pir", "csi_router"]
+ObservationScenario = Literal["absent", "present"]
 
 
 class ObservationInput(BaseModel):
     case_id: MeasuredCase
     environment: Environment
-    scenario: TrialScenario | None
+    scenario: ObservationScenario | None
     observed_at: AwareDatetime
-
-    @model_validator(mode="after")
-    def validate_scenario(self) -> Self:
-        if self.case_id == "pir" and self.scenario not in (None, "present", "absent"):
-            raise ValueError("El PIR admite presencia o ausencia observada")
-        return self
 
 
 class Observation(BaseModel):
     id: int
     case_id: MeasuredCase
     environment: str
-    scenario: TrialScenario | None
+    scenario: ObservationScenario | None
     observed_at: str
     received_at: str
 
@@ -34,7 +29,7 @@ class EvaluatedSample(BaseModel):
     timestamp: str
     detected_presence: bool
     observation_id: int
-    scenario: TrialScenario
+    scenario: ObservationScenario
     result: Literal["correct", "false_positive", "false_negative"]
 
 

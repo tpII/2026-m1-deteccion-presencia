@@ -28,8 +28,7 @@
   .header-subtitle, .header-clock { display: none; }
   .header-controls { width: 100%; gap: 0.5rem; }
   .app-main { padding: 1rem; }
-  .app-content .glass-panel,
-  .app-content .glass-card {
+  .app-content .glass-panel {
     padding: 1rem !important;
   }
   .section-heading { align-items: flex-start !important; }
@@ -39,14 +38,5 @@
   input, select, textarea { font-size: 16px !important; min-height: 44px; }
   .glass-table { min-width: 600px; }
   .glass-table-container { max-width: 100%; }
-  .pipeline-flow-wrapper { flex-direction: column; overflow-x: visible; }
-  .pipeline-stage-card { min-width: 0; width: 100%; }
-  .pipeline-arrow { transform: rotate(90deg); align-self: center; }
-  .signal-details { flex-direction: column; align-items: flex-start !important; }
-}
-
-@media (max-width: 768px) {
-  .grid-2, .grid-4 {
-    grid-template-columns: 1fr;
-  }
+  .grid-2 { grid-template-columns: 1fr; }
 }
