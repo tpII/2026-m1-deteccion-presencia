@@ -1,4 +1,5 @@
 import asyncio
+import statistics
 from datetime import datetime, timezone
 import time
 from uuid import uuid4
@@ -30,6 +31,7 @@ class TelemetryService:
         self._calibration_lock = asyncio.Lock()
         self.data_source: MQTTDataSource | None = None
         self.detector = CsiPresenceDetector()
+        self._processing_times_ms: list[float] = []
         self._tasks: list[asyncio.Task] = []
         self._stopping = asyncio.Event()
         self._refresh_calibration()
@@ -76,7 +78,9 @@ class TelemetryService:
             now = time.monotonic()
             detector.calibration_progress(now)
             self.calibrations.check_completion(detector, received_at)
+            started = time.perf_counter()
             result = detector.process(now, sample.amplitudes)
+            self._log_processing_time((time.perf_counter() - started) * 1000)
             raw_value = result.mean_amplitude
             presence = result.presence
             features = self._build_features(result.movement_index, result.shape_index, result.detection_ratio)
@@ -132,6 +136,18 @@ class TelemetryService:
             return sample.latency_ms
         latency = received_ms - sample.sent_at_ms
         return round(latency, 1) if abs(latency) <= MAX_PLAUSIBLE_LATENCY_MS else sample.latency_ms
+
+    def _log_processing_time(self, elapsed_ms: float) -> None:
+        # Medición puntual para el informe: no se guarda ni se muestra en la web.
+        self._processing_times_ms.append(elapsed_ms)
+        if len(self._processing_times_ms) < 1000:
+            return
+        times = sorted(self._processing_times_ms)
+        self._processing_times_ms.clear()
+        logger.info(
+            "Procesamiento CSI (1000 paquetes): mediana %.3f ms | p90 %.3f ms | max %.3f ms",
+            statistics.median(times), times[899], times[-1],
+        )
 
     def _build_features(self, movement: float | None, shape: float | None, ratio: float) -> FeatureMetrics:
         detector = self.detector

@@ -76,31 +76,22 @@ def latency_analysis():
 
 
 def plot_latency(lat):
-    fig, axes = plt.subplots(1, 2, figsize=(11, 4.2), gridspec_kw={'width_ratios': [1, 1.5], 'wspace': 0.25})
-    ax = axes[0]
-    for c, (_t, v) in lat.items():
-        xs = np.sort(v)
-        ax.plot(xs, np.arange(1, len(xs) + 1) / len(xs) * 100, color=base.COLORS[c], lw=2,
-                label=f'{base.CASES[c]} (mediana {np.median(v):.0f} ms)')
-    ax.set_xscale('log'); ax.set_ylim(0, 100)
-    ax.set_xlabel('latencia (ms, escala logarítmica)', fontsize=9, color=base.INK2)
-    ax.set_ylabel('% de mensajes con latencia menor', fontsize=9, color=base.INK2)
-    ax.set_title('Distribución acumulada', loc='left', fontsize=10, color=base.INK)
-    ax.legend(frameon=False, fontsize=9, labelcolor=base.INK2, loc='lower right')
-    ax = axes[1]
+    fig, ax = plt.subplots(figsize=(11, 4.2))
     t0 = min(t[0] for t, _v in lat.values())
     for c, (t, v) in lat.items():
-        ax.scatter((t - t0) / 60, v, s=3, color=base.COLORS[c], alpha=0.5, lw=0, label=base.CASES[c])
+        ax.scatter((t - t0) / 60, v, s=4, color=base.COLORS[c], alpha=0.5, lw=0, label=base.CASES[c])
+        med = np.median(v)
+        ax.axhline(med, color=base.COLORS[c], lw=1.2, ls=(0, (4, 3)))
+        ax.text((t[-1] - t0) / 60, med, f' mediana {base.CASES[c]}: {med:.0f} ms', va='bottom', ha='right',
+                fontsize=9, color=base.INK, bbox={'facecolor': 'white', 'edgecolor': 'none', 'pad': 1})
     ax.set_yscale('log')
     ax.set_xlabel('minutos desde el inicio de la prueba (17:26:12 hora local)', fontsize=9, color=base.INK2)
     ax.set_ylabel('latencia (ms, escala logarítmica)', fontsize=9, color=base.INK2)
-    ax.set_title('Latencia de cada mensaje en el tiempo', loc='left', fontsize=10, color=base.INK)
-    ax.legend(frameon=False, fontsize=9, labelcolor=base.INK2, markerscale=4)
-    for a in axes:
-        base.style(a); a.grid(color=base.GRID, lw=0.8); a.set_axisbelow(True)
-    fig.suptitle('Latencia de comunicación ESP32 → backend', x=0.06, ha='left', fontsize=13, fontweight='bold',
-                 color=base.INK)
-    fig.subplots_adjust(top=0.84, left=0.07, right=0.98, bottom=0.14)
+    ax.legend(frameon=False, fontsize=9, labelcolor=base.INK2, markerscale=4, loc='upper left')
+    base.style(ax); ax.grid(color=base.GRID, lw=0.8); ax.set_axisbelow(True)
+    fig.suptitle('Latencia de comunicación ESP32 → backend de cada mensaje', x=0.06, ha='left', fontsize=13,
+                 fontweight='bold', color=base.INK)
+    fig.subplots_adjust(top=0.88, left=0.07, right=0.98, bottom=0.14)
     fig.savefig(os.path.join(grilla.OUT, 'latencia_comunicacion.png'), dpi=200, facecolor='white')
     plt.close(fig)
 
