@@ -1,8 +1,8 @@
 from fastapi import APIRouter
 
 from app.repositories.observation_repository import get_report, record_observation
-from app.schemas.metrics import Environment
 from app.schemas.observations import MeasuredCase, Observation, ObservationInput, ObservationReport
+from app.schemas.telemetry import Environment
 from app.telemetry import telemetry_service
 
 router = APIRouter(prefix="/observations", tags=["Observaciones"])

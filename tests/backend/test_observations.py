@@ -29,7 +29,10 @@ async def service(monkeypatch):
     await init_db()
     ExperimentClock.elapsed = 0.0
     monkeypatch.setattr(telemetry, "datetime", ExperimentClock)
-    monkeypatch.setattr(telemetry, "time", SimpleNamespace(monotonic=lambda: ExperimentClock.elapsed))
+    monkeypatch.setattr(
+        telemetry, "time",
+        SimpleNamespace(monotonic=lambda: ExperimentClock.elapsed, perf_counter=lambda: ExperimentClock.elapsed),
+    )
     monkeypatch.setattr(calibration_repository, "datetime", ExperimentClock)
     service = telemetry.TelemetryService(TelemetryState(), TelemetryRepository())
     monkeypatch.setattr(observations, "telemetry_service", service)
@@ -97,7 +100,7 @@ async def test_successful_profiles_persist_and_counts_are_separated_by_calibrati
         await pir_sample(service, 30.1, True)  # No cuenta la marca de la calibración anterior.
         await mark(client, "pir", "present", 30.2)
         await pir_sample(service, 30.3, False)
-        await mark(client, "csi_router", "left_of_pir", 30.25)
+        await mark(client, "csi_router", "present", 30.25)
         await service.handle_incoming_sample("csi_router", CsiRawSample(case_id="csi_router", amplitudes=[3, 1] * 27 + [3]))
 
         pir_report = (await client.get("/api/v1/observations/pir", params={"environment": "Casa A"})).json()
@@ -106,7 +109,13 @@ async def test_successful_profiles_persist_and_counts_are_separated_by_calibrati
         assert (newest["evaluated"], newest["false_positives"], newest["false_negatives"]) == (1, 0, 1)
         csi_report = (await client.get("/api/v1/observations/csi_router", params={"environment": "Casa A"})).json()
         assert csi_report["calibrations"][0]["evaluated"] == 1
-        assert csi_report["samples"][0]["scenario"] == "left_of_pir"
+        assert csi_report["samples"][0]["scenario"] == "present"
+
+        invalid = await client.post("/api/v1/observations", json={
+            "case_id": "csi_router", "environment": "Casa A", "scenario": "left_of_pir",
+            "observed_at": ExperimentClock.base.isoformat(timespec="milliseconds"),
+        })
+        assert invalid.status_code == 422
 
     async with get_db_connection() as db:
         async with db.execute("SELECT * FROM csi_calibration_events ORDER BY id") as cursor:

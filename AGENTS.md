@@ -2,13 +2,14 @@
 
 # Presence Detection Project
 
-This repository contains a university engineering project for human presence detection using:
+This repository contains a university engineering project for human presence detection comparing:
 
 1. PIR sensor detection.
 2. Wi-Fi CSI detection using a commercial router.
-3. A joint live experiment showing PIR and router CSI side by side, with separate states and charts.
 
-The backend uses two telemetry sources: PIR and router CSI. Case 3 compares them together. Historical readings remain in existing SQLite files. Start the stack on macOS with `./start.sh` or on Windows with `.\start.bat`. Both prepare missing tools and dependencies before starting services.
+The dashboard has two views: the main live view (`PIR + CSI` at `/`) showing PIR and router CSI side by side with separate states, charts, CSI calibration and presence/absence observation marks, and `Comparación` (`/comparison`) to browse stored SQLite samples.
+
+The backend uses two telemetry sources: PIR and router CSI. SQLite persists `telemetry`, `observations`, `csi_calibration_events` and the `evaluated_samples` view; historical readings remain in existing SQLite files. Start the stack on macOS with `./start.sh` or on Windows with `.\start.bat`. Both prepare missing tools and dependencies before starting services.
 
 The project includes:
 
@@ -16,11 +17,10 @@ The project includes:
 - MQTT communication.
 - CSI signal processing.
 - Presence detection.
-- Experimental metrics.
+- Observed presence/absence marking and CSI calibration.
 - FastAPI backend.
 - WebSocket real-time communication.
 - React dashboard.
-- Experimental comparison between detection methods.
 
 The codebase must remain simple enough that any member of the university group can understand, explain, modify and debug it.
 
@@ -118,8 +118,6 @@ Validation
 Signal Processing
   ↓
 Presence Detection
-  ↓
-Metrics
   ↓
 Persistence
   ↓

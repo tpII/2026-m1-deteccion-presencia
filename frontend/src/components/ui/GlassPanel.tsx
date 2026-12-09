@@ -3,13 +3,8 @@ import type React from 'react';
 interface GlassPanelProps {
   children: React.ReactNode;
   className?: string;
-  style?: React.CSSProperties;
 }
 
-export function GlassPanel({ children, className = '', style }: GlassPanelProps) {
-  return (
-    <div className={`glass-panel ${className}`} style={style}>
-      {children}
-    </div>
-  );
+export function GlassPanel({ children, className = '' }: GlassPanelProps) {
+  return <div className={`glass-panel ${className}`}>{children}</div>;
 }

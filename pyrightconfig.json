@@ -1,0 +1,17 @@
+{
+  "venvPath": "backend",
+  "venv": ".venv",
+  "extraPaths": [
+    "backend",
+    "prueba_CSI/analisis"
+  ],
+  "exclude": [
+    "**/node_modules",
+    "**/__pycache__",
+    "**/.venv",
+    ".runtime",
+    "tmp",
+    "output",
+    "firmware"
+  ]
+}

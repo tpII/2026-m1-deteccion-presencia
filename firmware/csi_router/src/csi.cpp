@@ -43,6 +43,40 @@ void buildPositions() {
   }
 }
 
+// --- Filtro por tipo de paquete ---
+// 0 / -1 = aceptar cualquiera. Ajustar después de ver el diagnóstico del monitor serie.
+constexpr uint16_t REQUIRED_LEN = 0;   // largo del CSI: 256 (sin STBC) o 384 (con STBC)
+constexpr int REQUIRED_STBC = -1;      // 0 = sin STBC, 1 = con STBC
+
+constexpr int MIN_MCS = 0;   // aceptar solo paquetes con MCS entre MIN_MCS y MAX_MCS
+constexpr int MAX_MCS = 7;
+
+// Diagnóstico: cantidad de paquetes y amplitud media por tipo (largo, modo, STBC, MCS).
+struct Signature {
+  uint32_t key;
+  uint32_t count;
+  float ampSum;
+};
+portMUX_TYPE statsMux = portMUX_INITIALIZER_UNLOCKED;
+Signature signatures[8];
+uint32_t filteredOut = 0;
+
+uint32_t signatureKey(const wifi_csi_info_t *info) {
+  return ((uint32_t)info->len << 16) | ((uint32_t)info->rx_ctrl.sig_mode << 12) |
+         ((uint32_t)info->rx_ctrl.stbc << 8) | (uint32_t)info->rx_ctrl.mcs;
+}
+
+void countSignature(uint32_t key, float meanAmp) {
+  for (Signature &s : signatures) {
+    if (s.count == 0 || s.key == key) {
+      s.key = key;
+      s.count++;
+      s.ampSum += meanAmp;
+      return;
+    }
+  }
+}
+
 void csiCallback(void *, wifi_csi_info_t *info) {
   if (!info || !info->buf || memcmp(info->mac, router, 6) != 0) return;  // solo paquetes del router
   received++;
@@ -50,8 +84,25 @@ void csiCallback(void *, wifi_csi_info_t *info) {
     withoutHtLtf++;
     return;
   }
+  const int8_t *htltf = info->buf + HTLTF_OFFSET;
+  float sum = 0;
+  for (size_t i = 0; i < CSI_SUBCARRIERS; i++) {
+    const int imag = htltf[2 * positions[i]];
+    const int real = htltf[2 * positions[i] + 1];
+    sum += sqrtf((float)(real * real + imag * imag));
+  }
+  const uint32_t key = signatureKey(info);
+  const float meanAmp = sum / CSI_SUBCARRIERS;
+  const bool rejected = (REQUIRED_LEN && info->len != REQUIRED_LEN) ||
+                        (REQUIRED_STBC >= 0 && info->rx_ctrl.stbc != REQUIRED_STBC) ||
+                        info->rx_ctrl.mcs < MIN_MCS || info->rx_ctrl.mcs > MAX_MCS;
+  portENTER_CRITICAL(&statsMux);
+  countSignature(key, meanAmp);
+  if (rejected) filteredOut++;
+  portEXIT_CRITICAL(&statsMux);
+  if (rejected) return;
   CsiBlock block;
-  memcpy(block.data, info->buf + HTLTF_OFFSET, BLOCK_BYTES);
+  memcpy(block.data, htltf, BLOCK_BYTES);
   if (xQueueSend(queue, &block, 0) != pdTRUE) dropped++;
 }
 
@@ -109,4 +160,23 @@ bool takeCsiAmplitudes(float *amplitudes) {
 
 CsiStats csiStats() {
   return {received, dropped, withoutHtLtf};
+}
+
+void printCsiSignatures() {
+  Signature snapshot[8];
+  portENTER_CRITICAL(&statsMux);
+  memcpy(snapshot, signatures, sizeof(snapshot));
+  memset(signatures, 0, sizeof(signatures));
+  const uint32_t discarded = filteredOut;
+  filteredOut = 0;
+  portEXIT_CRITICAL(&statsMux);
+
+  Serial.printf("  Tipos de paquete (ultimos 10 s) | descartados por filtro: %lu\n", (unsigned long)discarded);
+  for (const Signature &s : snapshot) {
+    if (s.count == 0) continue;
+    Serial.printf("    largo %3lu | modo %lu | STBC %lu | MCS %2lu -> %4lu paquetes, amplitud media %.1f\n",
+                  (unsigned long)(s.key >> 16), (unsigned long)((s.key >> 12) & 0xF),
+                  (unsigned long)((s.key >> 8) & 0xF), (unsigned long)(s.key & 0xFF),
+                  (unsigned long)s.count, s.ampSum / s.count);
+  }
 }

@@ -1,4 +1,4 @@
-# Firmware Caso 2 — CSI con router Wi-Fi
+# Firmware CSI con router Wi-Fi
 
 El ESP32 se conecta al router, le hace ping 10 veces por segundo y, por cada respuesta, calcula la amplitud de 55 subportadoras (campo HT-LTF) y la publica por MQTT en `sensores/csi/amplitudes`. El backend calcula los indicadores de movimiento y forma y decide si hay presencia. [Detector CSI](../../backend/app/signal_processing/presence_detector.py).
 
@@ -11,7 +11,7 @@ Iniciá el servidor y la web con `./start.sh` o `.\start.bat`; el comando prepar
    - `MQTT_HOST`: IP de la computadora donde corren Mosquitto y el backend (en Windows: `ipconfig`, "Dirección IPv4"). La computadora y el ESP32 tienen que estar en la misma red.
 2. Abrir esta carpeta (`firmware/csi_router`) en VS Code con PlatformIO, compilar y subir.
 3. En el monitor serie (115200 baudios) cada 10 s aparece un resumen: paquetes CSI recibidos, publicados y estado de Wi-Fi y MQTT.
-4. Abrir la página **Caso 2 — CSI + Router** de la web y presionar **Calibrar** con la habitación vacía.
+4. Abrir la pantalla principal **PIR + CSI** (`/`) de la web y presionar **Calibrar CSI** con la habitación vacía.
 
 `config.h` se incluye con valores genéricos. No subir las credenciales reales a Git.
 
@@ -21,7 +21,7 @@ Iniciá el servidor y la web con `./start.sh` o `.\start.bat`; el comando prepar
 
 ## Prueba conjunta
 
-El Caso 3 (`/case/combined`) muestra esta misma fuente CSI junto con PIR. La calibración iniciada allí es la del Caso 2; no hay otra placa, tópico ni detector para el caso conjunto.
+La pantalla principal **PIR + CSI** (`/`) muestra esta fuente CSI junto con PIR, con estados, gráficos y registro de observaciones independientes.
 
 ## Estado de conexión MQTT
 

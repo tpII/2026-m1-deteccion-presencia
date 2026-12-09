@@ -1,8 +1,5 @@
 import { NavLink } from 'react-router-dom';
 import {
-  LayoutDashboard,
-  Radio,
-  Wifi,
   Share2,
   BarChart3,
   Layers,
@@ -15,10 +12,7 @@ interface SidebarProps {
 
 export function Sidebar({ menuOpen, onNavigate }: SidebarProps) {
   const navItems = [
-    { to: '/', label: 'Resumen General', icon: <LayoutDashboard size={18} /> },
-    { to: '/case/pir', label: 'Caso 1 — PIR', icon: <Radio size={18} /> },
-    { to: '/case/csi_router', label: 'Caso 2 — CSI + Router', icon: <Wifi size={18} /> },
-    { to: '/case/combined', label: 'Caso 3 — PIR + CSI', icon: <Share2 size={18} /> },
+    { to: '/', label: 'PIR + CSI', icon: <Share2 size={18} /> },
     { to: '/comparison', label: 'Comparación', icon: <BarChart3 size={18} /> },
   ];
 
@@ -46,6 +40,7 @@ export function Sidebar({ menuOpen, onNavigate }: SidebarProps) {
           <NavLink
             key={item.to}
             to={item.to}
+            end={item.to === '/'}
             onClick={onNavigate}
             style={({ isActive }) => ({
               display: 'flex',

@@ -1,4 +1,4 @@
-// Caso 2 - ESP32 conectado al router Wi-Fi que captura CSI y publica las amplitudes por MQTT.
+// ESP32 conectado al router Wi-Fi que captura CSI y publica las amplitudes por MQTT.
 //
 // 1. Se conecta a la red Wi-Fi del router y al broker MQTT (datos en include/config.h).
 // 2. Activa la captura de CSI y hace ping al router para recibir unos 10 paquetes por segundo.
@@ -44,12 +44,14 @@ void reportEveryTenSeconds() {
                 (unsigned long)stats.received, (unsigned long)published, (unsigned long)publishFailures,
                 (unsigned long)stats.dropped, (unsigned long)stats.withoutHtLtf,
                 wifiConnected() ? "ok" : "desconectado", mqttConnected() ? "ok" : "desconectado");
+
+  printCsiSignatures();
 }
 
 void setup() {
   Serial.begin(115200);
   delay(300);
-  Serial.println("\n===== Caso 2 - CSI con router Wi-Fi (MQTT) =====");
+  Serial.println("\n===== CSI con router Wi-Fi (MQTT) =====");
   Serial.printf("Conectando a \"%s\"...\n", WIFI_SSID);
   beginNetwork();
 }

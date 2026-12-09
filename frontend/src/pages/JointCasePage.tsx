@@ -1,11 +1,8 @@
-import { Activity, Radio, Share2, Wifi } from 'lucide-react';
+import { Radio, Share2, Wifi } from 'lucide-react';
 import { GlassPanel } from '../components/ui/GlassPanel';
-import { SectionHeader } from '../components/ui/SectionHeader';
 import { DigitalSignalChart } from '../components/charts/DigitalSignalChart';
 import { IndicatorChart } from '../components/charts/IndicatorChart';
-import { CsiRawSignalChart } from '../components/charts/CsiRawSignalChart';
 import { CalibrationPanel } from '../components/signal/CalibrationPanel';
-import { CsiCapturePanel } from '../components/signal/CsiCapturePanel';
 import { EnvironmentField, useTrialEnvironment } from '../components/system/EnvironmentField';
 import { LiveTrialControls } from '../components/system/LiveTrialControls';
 import { SensorTopicStatus } from '../components/system/SensorTopicStatus';
@@ -13,26 +10,12 @@ import { useTelemetry } from '../hooks/useTelemetry';
 import type { CaseCurrentStatus } from '../types/telemetry';
 
 function SensorReadings({ status }: { status?: CaseCurrentStatus }) {
-  const latency = status?.current_latency_ms ?? 0;
   return (
     <dl className="method-readings">
       <div><dt>Muestras recibidas</dt><dd>{status?.total_samples ?? 0}</dd></div>
-      <div><dt>Latencia</dt><dd>{status?.is_connected && latency > 0 ? `${latency} ms` : 'Sin medir'}</dd></div>
     </dl>
   );
 }
-
-function JointMeanAmplitude() {
-  const { getCaseData } = useTelemetry();
-  return (
-    <section className="joint-mean-amplitude" aria-label="Amplitud media de las subportadoras">
-      <CsiRawSignalChart title="Amplitud media" points={getCaseData('csi_router')?.raw_points}
-        height="var(--csi-heatmap-height)" />
-    </section>
-  );
-}
-
-const meanAmplitudePlot = <JointMeanAmplitude />;
 
 export function JointCasePage() {
   const { getCaseStatus, getCaseData } = useTelemetry();
@@ -48,17 +31,13 @@ export function JointCasePage() {
     <div className="page-stack joint-page">
       <GlassPanel className="joint-overview">
         <div className="joint-overview-heading">
-          <h1><Share2 size={16} /> Caso 3 — PIR + CSI</h1>
+          <h1><Share2 size={16} /> PIR + CSI</h1>
           <span className="glass-badge">{connectedCount} de 2 sensores en línea</span>
         </div>
         <div className="sensor-topics">
           <SensorTopicStatus caseId="pir" connected={pirStatus?.is_connected ?? false} />
           <SensorTopicStatus caseId="csi_router" connected={csiStatus?.is_connected ?? false} />
         </div>
-        <nav className="joint-chart-links" aria-label="Gráficos de la prueba conjunta">
-          <a href="#senales-en-vivo">Señales en vivo</a>
-          <a href="#mapas-csi">Subportadoras de CSI</a>
-        </nav>
       </GlassPanel>
 
       <GlassPanel className="joint-preparation">
@@ -84,7 +63,7 @@ export function JointCasePage() {
             <h2><Radio size={18} /> PIR — Movimiento</h2>
             <SensorReadings status={pirStatus} />
           </header>
-          <LiveTrialControls caseId="pir" status={pirStatus} environment={environment} showObservationHelp={false}>
+          <LiveTrialControls caseId="pir" status={pirStatus} environment={environment}>
             <div className="joint-signal">
               <DigitalSignalChart points={pir?.raw_points ?? []} title="Salida digital del PIR" height="var(--joint-signal-height)" />
             </div>
@@ -97,7 +76,7 @@ export function JointCasePage() {
             <SensorReadings status={csiStatus} />
           </header>
           <LiveTrialControls caseId="csi_router" status={csiStatus} calibration={csi?.calibration}
-            environment={environment} showObservationHelp={false}>
+            environment={environment}>
             <div className="joint-signal joint-csi-indicators">
               <IndicatorChart title="Movimiento del canal" points={csi?.movement_points ?? []}
                 threshold={features?.movement_threshold} height="var(--joint-signal-height)" />
@@ -110,25 +89,6 @@ export function JointCasePage() {
           )}
         </section>
       </div>
-
-      <section id="mapas-csi" className="glass-panel joint-chart-section joint-subcarriers" aria-labelledby="joint-subcarriers-heading">
-        <h2 id="joint-subcarriers-heading">Subportadoras de CSI</h2>
-        <CsiCapturePanel environment={environment.trim()} connected={csiStatus?.is_connected ?? false}>
-          {meanAmplitudePlot}
-        </CsiCapturePanel>
-      </section>
-
-      <GlassPanel>
-        <SectionHeader title="Cómo realizar la prueba conjunta" icon={<Activity size={18} />} />
-        <ol className="joint-steps">
-          <li>Ingresá el ambiente, encendé ambas placas y comprobá que reciben muestras.</li>
-          <li>Calibrá CSI y dejá la habitación vacía durante el tiempo indicado.</li>
-          <li>Probá caminando, sentado quieto y con el ambiente vacío. Observá cada respuesta por separado.</li>
-          <li>Marcá la presencia observada en cada sensor. La marca se aplica a las muestras siguientes hasta que la cambies o termines la observación.</li>
-        </ol>
-        <p className="muted">Un 0 del PIR significa que no detectó movimiento. Una persona quieta puede seguir presente.</p>
-        <p className="muted">El PIR se lee cada 500 ms nominales y CSI usa una ventana de 4 s. Son adquisiciones independientes; sus respuestas pueden cambiar en momentos diferentes.</p>
-      </GlassPanel>
     </div>
   );
 }

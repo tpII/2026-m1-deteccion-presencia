@@ -9,28 +9,6 @@
   transition: box-shadow var(--transition-normal), border-color var(--transition-normal);
 }
 
-.glass-card {
-  background: var(--glass-bg);
-  backdrop-filter: var(--glass-blur);
-  -webkit-backdrop-filter: var(--glass-blur);
-  border: 1px solid var(--glass-border);
-  border-radius: var(--radius-md);
-  box-shadow: var(--glass-shadow);
-  padding: 1.25rem;
-  transition: all var(--transition-normal);
-}
-
-.glass-card-interactive {
-  cursor: pointer;
-}
-
-.glass-card-interactive:hover {
-  background: var(--glass-bg-hover);
-  border-color: rgba(255, 255, 255, 0.95);
-  box-shadow: var(--glass-shadow-hover);
-  transform: translateY(-2px);
-}
-
 .glass-badge {
   display: inline-flex;
   align-items: center;
@@ -98,34 +76,6 @@
   0% { transform: scale(0.6); opacity: 0.9; }
   70% { transform: scale(1.8); opacity: 0; }
   100% { transform: scale(2.0); opacity: 0; }
-}
-
-.metric-card-label {
-  font-size: 0.8rem;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-  color: var(--text-secondary);
-  font-weight: 500;
-}
-
-.metric-card-value-row {
-  display: flex;
-  align-items: baseline;
-  gap: 0.35rem;
-}
-
-.metric-card-value {
-  font-size: 1.85rem;
-  font-weight: 700;
-  color: var(--text-primary);
-  letter-spacing: -0.03em;
-  font-variant-numeric: tabular-nums;
-}
-
-.metric-card-unit {
-  font-size: 0.9rem;
-  color: var(--text-muted);
-  font-weight: 500;
 }
 
 .glass-table-container {

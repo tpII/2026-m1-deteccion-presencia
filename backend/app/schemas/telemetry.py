@@ -1,10 +1,11 @@
 from datetime import datetime, timezone
-from typing import Literal
+from typing import Annotated, Literal
 
-from pydantic import BaseModel, Field, FiniteFloat
+from pydantic import BaseModel, Field, FiniteFloat, StringConstraints
 from app.constants import CaseId
-from app.schemas.metrics import Environment
 from app.signal_processing.presence_detector import CALIBRATION_DELAY_SECONDS, CALIBRATION_SECONDS
+
+Environment = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100)]
 
 
 class SignalPoint(BaseModel):
@@ -41,6 +42,7 @@ class TelemetrySample(BaseModel):
     presence: bool = Field(..., description="Estado de presencia detectado")
     raw_value: FiniteFloat = Field(..., description="Valor numérico (0/1 para PIR, magnitud para CSI)")
     latency_ms: FiniteFloat = Field(0.0, ge=0, description="Latencia medida en milisegundos")
+    sent_at_ms: int | None = Field(None, ge=0, description="Hora de envío en el ESP32 (ms desde 1970, reloj sincronizado por NTP)")
     ground_truth: bool | None = Field(None, description="Ground truth experimental si está disponible")
 
 
@@ -50,6 +52,7 @@ class CsiRawSample(BaseModel):
     source: str = "esp32"
     amplitudes: list[FiniteFloat] = Field(..., min_length=1, description="Subportadoras OFDM o serie temporal de amplitudes")
     latency_ms: FiniteFloat = Field(default=0.0, ge=0)
+    sent_at_ms: int | None = Field(None, ge=0, description="Hora de envío en el ESP32 (ms desde 1970, reloj sincronizado por NTP)")
     ground_truth: bool | None = None
 
 

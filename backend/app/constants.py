@@ -14,8 +14,8 @@ class SystemTopics:
 
 
 CASE_NAMES = {
-    CaseId.PIR: "Caso 1 — Sensor PIR",
-    CaseId.CSI_ROUTER: "Caso 2 — CSI con Router Wi-Fi",
+    CaseId.PIR: "Sensor PIR",
+    CaseId.CSI_ROUTER: "CSI con Router Wi-Fi",
 }
 
 MAX_SERIES_POINTS = 500

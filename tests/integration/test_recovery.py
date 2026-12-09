@@ -98,7 +98,6 @@ def test_burst_broker_reconnection_and_database_survive_restart(tmp_path):
                     assert len(message["data"]["cases"]["pir"]["raw_points"]) == 100
                 for case, count in [("pir", 120), ("csi_router", 30)]:
                     assert len(api.get(f"/telemetry/{case}/history?limit=500").json()) == count
-                    assert api.get(f"/metrics/{case}").json()["total_tests"] == 0
 
                 stop(broker)
                 wait_for(lambda: not api.get("/health").json()["mqtt_connected"])
@@ -108,17 +107,20 @@ def test_burst_broker_reconnection_and_database_survive_restart(tmp_path):
                        qos=1, hostname="127.0.0.1", port=broker_port)
                 wait_for(lambda: api.get("/telemetry/status").json()[0]["total_samples"] == 121)
 
-            trial = api.post("/metrics/trial", json={
-                "case_id": "pir", "ground_truth": True, "detected_presence": True, "latency_ms": 12,
+            observation = api.post("/observations", json={
+                "case_id": "pir", "environment": "Casa Recovery", "scenario": "present",
+                "observed_at": "2026-11-21T15:00:00+00:00",
             })
-            assert trial.status_code == 200
+            assert observation.status_code == 201
             stop(backend)
             backend = start_backend()
             wait_for(lambda: api.get("/health").json()["mqtt_connected"])
             assert all(status["total_samples"] == 0 for status in api.get("/telemetry/status").json())
             assert len(api.get("/telemetry/pir/history?limit=500").json()) == 121
-            assert api.get("/metrics/pir").json()["total_tests"] == 1
-            assert api.get("/metrics/pir").json()["detection_rate"] == 100
+            report = api.get("/observations/pir", params={"environment": "Casa Recovery"})
+            assert report.status_code == 200
+            assert len(report.json()["marks"]) == 1
+            assert report.json()["marks"][0]["scenario"] == "present"
         finally:
             stop(backend)
             stop(broker)

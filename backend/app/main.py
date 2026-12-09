@@ -8,10 +8,8 @@ from app.telemetry import telemetry_service
 
 from app.api.health import router as health_router
 from app.api.telemetry import router as telemetry_router
-from app.api.metrics import router as metrics_router
 from app.api.websocket import router as ws_router
 from app.api.csi import router as csi_router
-from app.api.csi_captures import router as csi_captures_router
 from app.api.observations import router as observations_router
 
 
@@ -30,8 +28,8 @@ async def lifespan(_app: FastAPI):
 app = FastAPI(
     title="Sistema de Detección de Presencia mediante PIR y CSI Wi-Fi",
     description=(
-        "API y Servicio de Telemetría en Tiempo Real para la comparación experimental "
-        "de PIR y CSI con router, con una prueba conjunta de ambos métodos. "
+        "API y Servicio de Telemetría en Tiempo Real para la prueba conjunta "
+        "de detección de presencia mediante PIR y CSI con router Wi-Fi. "
         "Taller de Proyecto II 2026 — Grupo M1."
     ),
     version=settings.APP_VERSION,
@@ -48,9 +46,7 @@ app.add_middleware(
 
 app.include_router(health_router, prefix="/api/v1")
 app.include_router(telemetry_router, prefix="/api/v1")
-app.include_router(metrics_router, prefix="/api/v1")
 app.include_router(csi_router, prefix="/api/v1")
-app.include_router(csi_captures_router, prefix="/api/v1")
 app.include_router(observations_router, prefix="/api/v1")
 app.include_router(ws_router)
 

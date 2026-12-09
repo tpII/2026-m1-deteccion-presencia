@@ -71,8 +71,6 @@ def test_startup_mode_and_cleanup(args, tmp_path):
             assert health["data_source"] == "mqtt"
             assert health["mqtt_connected"] is True
             assert all(row["total_samples"] == 0 and not row["is_connected"] for row in statuses)
-            with urllib.request.urlopen("http://127.0.0.1:8000/api/v1/metrics/pir", timeout=1) as response:
-                assert json.load(response)["total_tests"] == 0
             samples = [
                 ("sensores/pir/presencia", {"case_id": "pir", "presence": True, "raw_value": 1}),
                 ("sensores/csi/amplitudes", {"case_id": "csi_router", "amplitudes": [23, 99]}),

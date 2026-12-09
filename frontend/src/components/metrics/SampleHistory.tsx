@@ -43,7 +43,6 @@ export function SampleHistory({ day, sensor }: { day: string; sensor: CaseId | '
                 <th scope="col">Sensor</th>
                 <th scope="col">Detección</th>
                 <th scope="col">Lectura (GPIO o amplitud media)</th>
-                <th scope="col">Latencia (ms)</th>
                 <th scope="col">Calibración CSI</th>
               </tr>
             </thead>
@@ -55,7 +54,6 @@ export function SampleHistory({ day, sensor }: { day: string; sensor: CaseId | '
                   <td>{CASE_LABELS[sample.case_id]}</td>
                   <td>{sampleDetection(sample)}</td>
                   <td>{numberFormat.format(sample.raw_value)}</td>
-                  <td>{numberFormat.format(sample.latency_ms)}</td>
                   <td>{sample.case_id === 'csi_router' && sample.calibration_id != null ? `#${sample.calibration_id}` : '—'}</td>
                 </tr>
               ))}

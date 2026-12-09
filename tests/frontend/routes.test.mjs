@@ -1,118 +1,16 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { act, createElement, StrictMode, App, FakeSocket, mount, json, inputValue } from './reactHarness.mjs';
+import { act, createElement, StrictMode, App, FakeSocket, mount, json } from './reactHarness.mjs';
 
-test('la página CSI muestra los indicadores, sus umbrales y el estado de calibración', async () => {
-  window.history.replaceState(null, '', '/case/csi_router');
-  const posts = [];
-  globalThis.fetch = async (url, options) => {
-    if (options?.method === 'POST') {
-      posts.push(url);
-      assert.deepEqual(JSON.parse(options.body), { environment: 'Casa A' });
-      return json({ state: 'esperando', message: 'Salí de la habitación', progress: 0, seconds_remaining: 10 });
-    }
-    return url.endsWith('/trials') ? json([]) : url.endsWith('/health') ? json({ data_source: 'mqtt' }) : json({ total_tests: 0 });
-  };
-  await mount(createElement(App));
-  assert.equal(document.querySelector('.live-trial fieldset'), null);
-  await act(async () => {
-    const socket = FakeSocket.instances.at(-1);
-    socket.open();
-    socket.receive({
-      type: 'telemetry_batch',
-      data: {
-        statuses: [{ case_id: 'csi_router', is_connected: true, can_record_trial: true,
-          presence: true, current_latency_ms: 10 }],
-        cases: {
-          csi_router: {
-            case_id: 'csi_router', presence: true,
-            raw_points: [{ timestamp: 1000, value: 20 }, { timestamp: 1500, value: 23 }],
-            movement_points: [{ timestamp: 1000, value: 0.01 }, { timestamp: 1500, value: 0.04 }],
-            shape_points: [{ timestamp: 1000, value: 0.05 }, { timestamp: 1500, value: 0.2 }],
-            features: { movement_index: 0.04, movement_threshold: 0.0165, shape_index: 0.2, shape_threshold: 0.0474, detection_ratio: 4.219 },
-            calibration: { state: 'calibrado', message: 'Calibrado con 300 paquetes de la habitación vacía.', progress: 1, seconds_remaining: 0 },
-          },
-        },
-      },
-    });
-  });
-  assert.equal(document.querySelectorAll('[_echarts_instance_] svg').length, 3);
-  assert.match(document.body.textContent, /umbral 0\.017/);
-  assert.match(document.body.textContent, /0\.0474/);
-  assert.match(document.body.textContent, /4\.22/);
-  assert.match(document.body.textContent, /Calibrado con 300 paquetes/);
-  const live = document.querySelector('.calibration-panel + .live-trial');
-  assert.match(live.querySelector('.live-trial-reading').textContent, /PRESENCIA/);
-  assert.match(live.querySelector('fieldset').textContent, /Presencia cerca del router Wi-Fi/);
-  const button = [...document.querySelectorAll('button')].find((element) => element.textContent.includes('Recalibrar'));
-  assert.equal(button.disabled, true);
-  await act(async () => inputValue(document.querySelector('.trial-environment input'), 'Casa A'));
-  await act(async () => button.click());
-  assert.deepEqual(posts, ['http://localhost:8000/api/v1/csi/csi_router/calibration']);
-});
-
-test('el PIR registra una marca en la línea de tiempo desde la telemetría', async () => {
-  window.history.replaceState(null, '', '/case/pir');
-  let savedTrial;
-  globalThis.fetch = async (url, options) => {
-    if (options?.method === 'POST') {
-      assert.ok(url.endsWith('/observations'));
-      const observation = JSON.parse(options.body);
-      const { observed_at: observedAt, ...fields } = observation;
-      assert.match(observedAt, /\.\d{3}Z$/);
-      assert.deepEqual(fields, { case_id: 'pir', scenario: 'present', environment: 'Casa A' });
-      savedTrial = { ...observation, id: 1, received_at: observedAt };
-      return json(savedTrial);
-    }
-    if (url.includes('/observations/pir?')) return json({
-      marks: [savedTrial],
-      samples: [{
-        id: 9, timestamp: savedTrial.observed_at, observation_id: 1, scenario: 'present',
-        detected_presence: false, result: 'false_negative',
-      }],
-      calibrations: [{
-        id: 5, started_at: savedTrial.observed_at, finished_at: savedTrial.observed_at,
-        outcome: 'exitosa', sample_count: 50, evaluated: 1, false_positives: 0, false_negatives: 1,
-      }],
-    });
-    if (url.endsWith('/trials')) return json([]);
-    return json({ total_tests: 0 });
-  };
-  await mount(createElement(App));
-  await act(async () => {
-    const socket = FakeSocket.instances.at(-1);
-    socket.open();
-    socket.receive({ type: 'telemetry_batch', data: {
-      statuses: [{ case_id: 'pir', is_connected: true, can_record_trial: true,
-        presence: false }],
-      cases: {},
-    } });
-    inputValue(document.querySelector('.trial-environment input'), 'Casa A');
-  });
-  const telemetry = document.querySelector('.live-trial').closest('section');
-  assert.match(telemetry.querySelector('h2').textContent, /Telemetría en vivo/);
-  assert.match(telemetry.querySelector('.live-trial-reading').textContent, /SIN MOVIMIENTO/);
-  await act(async () => telemetry.querySelector('fieldset button').click());
-  assert.match(telemetry.querySelector('.form-notice').textContent, /Marca #1 guardada/);
-  await act(async () => {
-    const details = telemetry.querySelector('details');
-    details.open = true;
-    details.dispatchEvent(new window.Event('toggle'));
-  });
-  assert.match(telemetry.querySelector('tbody').textContent, /#1.*Presencia/);
-  assert.match(telemetry.querySelector('details').textContent, /Falso negativo/);
-  assert.match(telemetry.querySelector('details').textContent, /#5.*Exitosa/);
-});
-
-for (const [path, heading] of [
-  ['/', 'Detección de Presencia'],
-  ['/case/pir', 'Sensor Infrarrojo'],
-  ['/case/csi_router', 'Router Wi-Fi'],
-  ['/case/combined', 'Caso 3 — PIR \\+ CSI'],
-  ['/comparison', 'Historial de muestras'],
-  ['/ensayos', 'Detección de Presencia'],
-  ['/system', 'Detección de Presencia'],
-  ['/ruta-inexistente', 'Detección de Presencia'],
+for (const [path, heading, expectedPath] of [
+  ['/', 'PIR \\+ CSI', '/'],
+  ['/comparison', 'Historial de muestras', '/comparison'],
+  ['/case/pir', 'PIR \\+ CSI', '/'],
+  ['/case/csi_router', 'PIR \\+ CSI', '/'],
+  ['/case/combined', 'PIR \\+ CSI', '/'],
+  ['/ensayos', 'PIR \\+ CSI', '/'],
+  ['/system', 'PIR \\+ CSI', '/'],
+  ['/ruta-inexistente', 'PIR \\+ CSI', '/'],
 ]) {
   test(`la ruta ${path} carga sus componentes en StrictMode`, async () => {
     window.history.replaceState(null, '', path);
@@ -121,16 +19,37 @@ for (const [path, heading] of [
         status: 'healthy', version: '1', data_source: 'mqtt', mqtt_connected: true, active_ws_clients: 1,
       });
       if (url.includes('/telemetry/history?')) return json({ samples: [], next_cursor: null });
-      if (url.endsWith('/trials') || url.endsWith('/readings')) return json([]);
-      return json({ case_id: path.includes('router') ? 'csi_router' : 'pir', total_tests: 0 });
+      return json({});
     };
     await mount(createElement(StrictMode, null, createElement(App)));
     assert.match(document.body.textContent, new RegExp(heading));
-    if (path === '/system' || path === '/ensayos') assert.equal(window.location.pathname, '/');
-    assert.equal(document.querySelector('nav a[href="/ensayos"]'), null);
-    assert.doesNotMatch(document.querySelector('nav').textContent, /Prueba PIR|Dedicado|Sistema & Hardware/);
-    assert.equal(document.querySelector('nav a[href="/case/combined"]').textContent, 'Caso 3 — PIR + CSI');
-    assert.doesNotMatch(document.body.textContent, /Prueba PIR por USB|Conectar ESP32/);
+    assert.equal(window.location.pathname, expectedPath);
+    const navLinks = [...document.querySelectorAll('nav a')];
+    assert.deepEqual(
+      navLinks.map((link) => [link.getAttribute('href'), link.textContent]),
+      [['/', 'PIR + CSI'], ['/comparison', 'Comparación']],
+    );
+    const activeLinks = navLinks.filter((link) => link.getAttribute('aria-current') === 'page');
+    assert.deepEqual(activeLinks.map((link) => link.getAttribute('href')), [expectedPath]);
+    assert.doesNotMatch(document.querySelector('nav').textContent, /Resumen General|Caso 1|Caso 2|Caso 3/);
     assert.equal(FakeSocket.instances.filter((socket) => socket.readyState !== 3).length, 1);
   });
 }
+
+test('navegar entre PIR + CSI y Comparación mantiene un solo enlace activo', async () => {
+  window.history.replaceState(null, '', '/');
+  globalThis.fetch = async (url) => {
+    if (url.includes('/telemetry/history?')) return json({ samples: [], next_cursor: null });
+    return json({ data_source: 'mqtt' });
+  };
+  await mount(createElement(App));
+  const comparisonLink = document.querySelector('nav a[href="/comparison"]');
+  const mainLink = document.querySelector('nav a[href="/"]');
+  assert.equal(mainLink.getAttribute('aria-current'), 'page');
+  assert.equal(comparisonLink.getAttribute('aria-current'), null);
+
+  await act(async () => comparisonLink.click());
+  assert.equal(window.location.pathname, '/comparison');
+  assert.equal(mainLink.getAttribute('aria-current'), null);
+  assert.equal(comparisonLink.getAttribute('aria-current'), 'page');
+});

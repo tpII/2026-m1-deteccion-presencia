@@ -1,14 +1,14 @@
 # Detección de presencia: PIR y Wi-Fi CSI
 
-Proyecto de Taller de Proyecto II con tres casos: sensor PIR, CSI con router y prueba conjunta de PIR + CSI para comparar sus respuestas en vivo.
+Proyecto de Taller de Proyecto II para evaluar la detección de presencia humana en vivo mediante **sensor PIR** y **Wi-Fi CSI con router comercial**, mostrando ambos sensores en simultáneo con estados y gráficos independientes, además de un historial de lecturas guardadas en SQLite.
 
 ```text
 ESP32 → MQTT / Mosquitto → FastAPI
                             ├── Estado en memoria → WebSocket / REST → React
-                            └── SQLite → REST de historial y métricas → React
+                            └── SQLite → REST de historial y observaciones → React
 ```
 
-El firmware PIR de `firmware/pir/` publica por MQTT. `firmware/csi_router/` captura CSI del router y publica amplitudes por MQTT. El Caso 2 permite calibrar el detector con la habitación vacía. El Caso 3 (`/case/combined`) muestra ambas fuentes con estados y gráficos separados. Cada placa publica su estado de conexión en un tópico `estado_esp32` con QoS 1 y retain. `prueba_CSI/` conserva la captura por Serial y las herramientas de análisis y reproducción de grabaciones por MQTT.
+El firmware PIR de `firmware/pir/` publica por MQTT. `firmware/csi_router/` captura CSI del router y publica amplitudes por MQTT. La pantalla principal **PIR + CSI** (`/`) muestra ambas fuentes en vivo, permite calibrar el detector CSI con la habitación vacía y registrar marcas de presencia observada (`Presencia`, `Ausencia`, `Terminar observación`) por sensor. La pantalla **Comparación** (`/comparison`) consulta las muestras almacenadas en SQLite. Cada placa publica su estado de conexión en un tópico `estado_esp32` con QoS 1 y retain. `prueba_CSI/` conserva la captura por Serial y las herramientas de análisis y reproducción de grabaciones por MQTT.
 
 ## Iniciar con un comando
 
@@ -30,9 +30,9 @@ El arranque compila la web para la sesión y aplica los cambios de código en el
 
 La primera vez necesita Internet y puede pedir permisos de administrador. En macOS usa Homebrew y en Windows usa WinGet. Las instalaciones existentes y las dependencias que no cambiaron se reutilizan. `start.bat` llama al script interno de PowerShell en `scripts/start-windows.ps1`.
 
-- Web: http://localhost:5173
+- Web (**PIR + CSI**): http://localhost:5173
+- Historial (**Comparación**): http://localhost:5173/comparison
 - API: http://localhost:8000/docs
-- Caso conjunto: http://localhost:5173/case/combined
 
 La preparación del servidor no configura ni flashea los ESP32. Programá las placas de PIR y CSI con router una vez, completá sus credenciales e IP del broker y calibrá CSI desde la web. No hay que iniciar por separado el backend, frontend ni un broker local nuevo.
 
@@ -44,10 +44,10 @@ La preparación del servidor no configura ni flashea los ESP32. Programá las pl
 | `backend/app/` | Recibir mensajes MQTT, procesarlos y servir la API. |
 | `backend/app/api/` | Direcciones HTTP y WebSocket que consulta la web. |
 | `backend/app/telemetry_state.py` | Estado en vivo y buffers de las señales. |
-| `backend/app/repositories/` | Guardar y consultar muestras y ensayos en SQLite. |
+| `backend/app/repositories/` | Guardar y consultar telemetría, calibraciones y observaciones en SQLite. |
 | `backend/app/schemas/` | Validar la forma de los datos con Pydantic. |
 | `backend/app/signal_processing/` | Detector CSI con indicadores de movimiento, forma y calibración. |
-| `frontend/src/pages/` | Una pantalla por archivo. |
+| `frontend/src/pages/` | Pantallas principales: `JointCasePage.tsx` (**PIR + CSI**) y `ComparisonPage.tsx` (**Comparación**). |
 | `frontend/src/components/` | Componentes agrupados en `charts/`, `layout/`, `metrics/`, `signal/`, `system/` y `ui/`. |
 | `frontend/src/hooks/` | Conectar los datos con las pantallas de React. |
 | `frontend/src/services/` | Comunicación HTTP y WebSocket. |
@@ -68,11 +68,11 @@ La preparación del servidor no configura ni flashea los ESP32. Programá las pl
 - **ESP32 PIR:** editar `firmware/pir/include/config.h`, completar Wi-Fi e IP LAN del broker y compilar/cargar con PlatformIO. El repositorio incluye valores genéricos; no subir credenciales reales.
 - **ESP32 CSI con router:** editar `firmware/csi_router/include/config.h`, completar Wi-Fi y broker, y compilar/cargar con PlatformIO. Ver [su guía](firmware/csi_router/README.md).
 - **Frontend:** usa `localhost:8000`; se puede cambiar con `VITE_API_URL` y `VITE_WS_URL` en `frontend/.env.local`.
-- **Mediciones:** SQLite, normalmente `backend/presence-hardware.db` al iniciar con `start.sh`. Una ruta relativa en `DATABASE_URL` se resuelve desde la carpeta en que se ejecuta el backend.
+- **Mediciones:** SQLite, normalmente `backend/presence-hardware.db` al iniciar con `start.sh`, con las tablas `telemetry`, `observations`, `csi_calibration_events` y la vista `evaluated_samples`. Una ruta relativa en `DATABASE_URL` se resuelve desde la carpeta en que se ejecuta el backend.
 
-La telemetría MQTT se guarda automáticamente. En **Comparación** podés consultar las muestras de SQLite por día y sensor, según la hora local del navegador. Las marcas de presencia observada se registran en las vistas de PIR y CSI. Cada marca se aplica a las muestras siguientes hasta la próxima marca o el fin de la observación.
+La telemetría MQTT se guarda automáticamente en `telemetry`. Desde **PIR + CSI** se calibran los umbrales de CSI (`csi_calibration_events`) y se marcan las observaciones (`observations`: `Presencia`, `Ausencia`, `Terminar observación`) por sensor; cada marca se aplica a las muestras siguientes hasta la próxima marca o el fin de la observación. En **Comparación** podés consultar las muestras guardadas en SQLite por día y sensor, según la hora local del navegador.
 
-Para las pruebas por USB, el monitor Serial de PlatformIO muestra las lecturas del PIR y `prueba_CSI/` permite capturar CSI por Serial. La web recibe las mediciones por MQTT. Las mediciones históricas permanecen en sus archivos SQLite.
+Para las pruebas por USB, el monitor Serial de PlatformIO muestra las lecturas del PIR y `prueba_CSI/` permite capturar CSI por Serial. La web recibe las mediciones por MQTT.
 
 ## Compilar y cargar el PIR
 
@@ -83,7 +83,7 @@ pio run --project-dir firmware/pir
 pio run --project-dir firmware/pir --target upload
 ```
 
-La placa configurada es `upesy_wroom`, como en el proyecto de Bernardo. El puerto USB se detecta automáticamente; no se fija `COM9`. El firmware mantiene GPIO27 con `INPUT_PULLDOWN`, mensajes Serial a 115200 baud y muestreo nominal cada 500 ms. MQTT y Serial funcionan desde el mismo programa. Más detalles en [firmware/pir/README.md](firmware/pir/README.md).
+La placa configurada es `upesy_wroom`, como en el proyecto de Bernardo. El puerto USB se detecta automáticamente; no se fija `COM9`. El firmware mantiene GPIO27 con `INPUT_PULLDOWN`, mensajes Serial a 115200 baud y muestreo nominal cada 100 ms (10 Hz). MQTT y Serial funcionan desde el mismo programa. Más detalles en [firmware/pir/README.md](firmware/pir/README.md).
 
 ## Comprobar el proyecto
 
